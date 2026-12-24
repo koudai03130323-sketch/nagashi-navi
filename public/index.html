@@ -153,6 +153,12 @@ button:focus-visible, a:focus-visible, .card:focus-visible, .mcard:focus-visible
 .mapover { position: absolute; top: 8px; left: max(10px, env(safe-area-inset-left, 0px)); right: max(10px, env(safe-area-inset-right, 0px)); display: grid; gap: 6px; justify-items: start; pointer-events: none; }
 .mapover > * { pointer-events: auto; }
 .mapover .chip { box-shadow: 0 2px 8px rgba(0,0,0,.25); }
+.mapwhen { display: flex; align-items: center; gap: 4px; background: color-mix(in srgb, var(--surface) 94%, transparent); border: 1px solid var(--line); border-radius: 999px; padding: 4px 6px; box-shadow: 0 2px 8px rgba(0,0,0,.2); }
+.mapwhen[hidden] { display: none; }
+.mapwhen select, .mapwhen button { font: inherit; font-size: 14px; color: var(--fg); background: transparent; border: 0; padding: 6px 8px; min-height: 36px; cursor: pointer; }
+.mapwhen select { font-weight: 700; }
+.mapwhen b { font-family: var(--num); font-size: 14px; min-width: 48px; text-align: center; }
+.mapwhen .mnow { font-size: 12px; color: var(--muted); border-left: 1px solid var(--line); border-radius: 0; }
 .mappill { background: color-mix(in srgb, var(--surface) 92%, transparent); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 700; box-shadow: 0 2px 8px rgba(0,0,0,.2); max-width: 100%; }
 .mapsheet { position: absolute; left: 0; right: 0; bottom: 10px; display: flex; gap: 8px; overflow-x: auto; padding: 0 12px; scroll-snap-type: x mandatory; scrollbar-width: none; }
 .mapsheet::-webkit-scrollbar { display: none; }
@@ -498,11 +504,16 @@ details.panel:not([open]) { padding-block: 8px; }
     <div class="mapbox" id="map"></div>
     <div class="mapover">
       <div class="chips" id="map-scope" role="group" aria-label="地図に出すもの">
-        <button class="chip" type="button" data-scope="slot" aria-pressed="true">いまの候補</button>
+        <button class="chip" type="button" data-scope="slot" aria-pressed="true">曜日・時刻の候補</button>
         <button class="chip" type="button" data-scope="after" aria-pressed="false">降ろしたあと</button>
         <button class="chip" type="button" data-scope="all" aria-pressed="false">全期間</button>
       </div>
       <div class="mappill" id="map-title">地図</div>
+      <div class="mapwhen" id="map-when" hidden>
+        <select id="map-wd" aria-label="曜日"></select>
+        <button type="button" id="map-hp" aria-label="1時間前">‹</button><b id="map-hv">—</b><button type="button" id="map-hn" aria-label="1時間後">›</button>
+        <button type="button" id="map-now" class="mnow">いまに戻す</button>
+      </div>
     </div>
     <div class="mapsheet" id="map-sheet" aria-label="順位"></div>
   </main>
@@ -1380,9 +1391,13 @@ details.panel:not([open]) { padding-block: 8px; }
 
   const renderMap = () => {
     document.querySelectorAll('#map-scope .chip').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.scope === S.mapScope)));
+    $('map-when').hidden = S.mapScope !== 'slot';
     const sheet = $('map-sheet'); let pins = [], opt = {};
     if (S.mapScope === 'slot') {
-      $('map-title').textContent = `${S.wd}曜 ${S.h}時台から2時間・お客さんがつきやすい場所`;
+      const n = nowInfo(), isNow = n.wd === S.wd && n.h === S.h;
+      $('map-title').textContent = `${isNow ? 'いま・' : ''}${S.wd}曜 ${S.h}時台から2時間・お客さんがつきやすい場所`;
+      $('map-wd').replaceChildren(...DAYS.map((d) => { const o = el('option', null, d + '曜'); o.value = d; o.selected = d === S.wd; return o; }));
+      $('map-hv').textContent = `${S.h}時台`; $('map-now').hidden = isNow;
       pins = nowModel(A, S.wd, S.h).slice(0, 8).map((p, i) => ({ key: p.key, rank: i + 1, main: `${fmt2(p.score)}回/日`, desc: `実績${p.raw}回・平均${fmt1(p.avg)}km` }));
       opt = { rows: A.R.filter((x) => x.wk === S.wd && (x.h === S.h || x.h === S.h + 1)) };
     } else if (S.mapScope === 'after') {
@@ -1460,6 +1475,11 @@ details.panel:not([open]) { padding-block: 8px; }
   $('h-next').onclick = () => { S.h = Math.min(22, S.h + 1); S.open = null; renderAll(); };
   $('now-reset').onclick = () => { const n = nowInfo(); S.wd = n.wd; S.h = n.h; S.open = null; S.rain = null; renderAll(); };
   document.querySelectorAll('#map-scope .chip').forEach((b) => b.addEventListener('click', () => { S.mapScope = b.dataset.scope; renderMap(); }));
+  // 地図でも曜日と時刻を変えられる（「いま」の画面と同じ選択を使う。はじめはいまの曜日・時刻）
+  $('map-wd').onchange = () => { S.wd = $('map-wd').value; S.open = null; renderAll(); };
+  $('map-hp').onclick = () => { S.h = Math.max(6, S.h - 1); S.open = null; renderAll(); };
+  $('map-hn').onclick = () => { S.h = Math.min(22, S.h + 1); S.open = null; renderAll(); };
+  $('map-now').onclick = () => { const n = nowInfo(); S.wd = n.wd; S.h = n.h; S.open = null; S.rain = null; renderAll(); };
   let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (S.tab === 'map') setTab('map'); else renderAll(); }, 200); });
 
   // ===== 読み込み =====
