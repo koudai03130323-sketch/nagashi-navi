@@ -73,6 +73,8 @@ button:focus-visible, a:focus-visible, .card:focus-visible, .mcard:focus-visible
 .stepval { text-align: center; display: grid; gap: 2px; }
 .stepval b { font-family: var(--num); font-size: 24px; font-variant-numeric: tabular-nums; }
 .stepval span { font-size: 12px; color: var(--muted); }
+.rainrow { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+.rainrow .sub { margin: 0; }
 .row2 { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
 .ghost { font: inherit; font-size: 13px; border: 1px solid var(--line); background: transparent; color: var(--fg); border-radius: 999px; padding: 8px 14px; cursor: pointer; }
 .primary { font: inherit; font-size: 15px; font-weight: 700; border: 0; background: var(--accent); color: var(--accent-ink); border-radius: 14px; padding: 14px 18px; cursor: pointer; text-align: center; }
@@ -434,6 +436,7 @@ details.panel:not([open]) { padding-block: 8px; }
         <button class="stepbtn" id="h-next" type="button" aria-label="1時間後">›</button>
       </div>
       <div class="row2"><p class="sub" id="now-basis">—</p><button class="ghost" id="now-reset" type="button">いまに戻す</button></div>
+      <div class="rainrow" id="rain-row" hidden><button class="chip" id="rain-chip" type="button" aria-pressed="false">☂ 雨の日の記録で見る</button><span class="sub" id="rain-note"></span></div>
     </div>
     <section class="hero" id="hero" aria-live="polite"></section>
     <div class="panel"><div class="mapbox" id="now-map"></div><div class="info" id="now-map-info">丸をタップすると回数が出ます。</div></div>
@@ -522,6 +525,11 @@ details.panel:not([open]) { padding-block: 8px; }
       </div>
     </section>
     <section class="panel">
+      <h2>運転中の設定</h2>
+      <label class="check"><input type="checkbox" id="wake"><span>アプリを開いているあいだ、画面を消さない</span></label>
+      <p class="sub" id="wake-note">電池の減りが早くなります。充電しながら使うときに。</p>
+    </section>
+    <section class="panel">
       <h2>記録の管理</h2>
       <p class="sub" id="data-info">—</p>
       <div class="row2">
@@ -537,7 +545,7 @@ details.panel:not([open]) { padding-block: 8px; }
     </section>
     <details class="panel fold howto"><summary>使い方</summary></details>
     <details class="panel fold installbox" hidden><summary>ホーム画面に追加して、アプリのように使う</summary></details>
-    <p class="foot">地図：OpenFreeMap © OpenMapTiles © OpenStreetMap（電波がないときは国土地理院の淡色地図）。住所の位置：Geolonia 住所データ。駅の位置：open-data-jp-railway-stations。位置は町・駅の代表地点で、おおよそです。</p>
+    <p class="foot">地図：OpenFreeMap © OpenMapTiles © OpenStreetMap（電波がないときは国土地理院の淡色地図）。住所の位置：Geolonia 住所データ。駅の位置：open-data-jp-railway-stations。天気：<a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a>（CC BY 4.0）。位置は町・駅の代表地点で、おおよそです。</p>
   </main>
 </div>
 
@@ -577,9 +585,40 @@ details.panel:not([open]) { padding-block: 8px; }
     del: (k) => { try { localStorage.removeItem(k); } catch (e) {} }
   };
   const jstNow = () => new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Tokyo' }));
-  const nowInfo = () => { const t = jstNow(); return { wd: DAYS[(t.getDay() + 6) % 7], h: Math.min(22, Math.max(6, t.getHours())) }; };
-  const tick = () => { const t = jstNow(); $('clock').replaceChildren(el('small', null, 'いま'), document.createTextNode(`${DAYS[(t.getDay() + 6) % 7]} ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`)); };
-  tick(); setInterval(tick, 30000);
+  // 祝日（と年末年始の 12/31・1/2・1/3）は日曜と同じに数える。法律の決まりから計算する（振替休日・国民の休日つき）
+  const holCache = new Map();
+  const holidaysOf = (y) => {
+    if (holCache.has(y)) return holCache.get(y);
+    const m = new Map(), iso = (mo, d) => `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const dow = (mo, d) => new Date(Date.UTC(y, mo - 1, d)).getUTCDay();
+    const nthMon = (mo, n) => { const f = (8 - dow(mo, 1)) % 7 + 1; return f + 7 * (n - 1); };
+    const add = (mo, d, name) => m.set(iso(mo, d), name);
+    add(1, 1, '元日'); add(1, nthMon(1, 2), '成人の日'); add(2, 11, '建国記念の日');
+    if (y >= 2020) add(2, 23, '天皇誕生日'); else if (y <= 2018) add(12, 23, '天皇誕生日');
+    const k = y - 1980, q = Math.floor(k / 4);
+    add(3, Math.floor(20.8431 + 0.242194 * k - q), '春分の日'); add(9, Math.floor(23.2488 + 0.242194 * k - q), '秋分の日');
+    add(4, 29, '昭和の日'); add(5, 3, '憲法記念日'); add(5, 4, 'みどりの日'); add(5, 5, 'こどもの日');
+    const sp = { 2020: [[7, 23], [7, 24], [8, 10]], 2021: [[7, 22], [7, 23], [8, 8]] }[y];
+    if (sp) { add(...sp[0], '海の日'); add(...sp[1], 'スポーツの日'); add(...sp[2], '山の日'); }
+    else { add(7, nthMon(7, 3), '海の日'); add(10, nthMon(10, 2), y >= 2020 ? 'スポーツの日' : '体育の日'); if (y >= 2016) add(8, 11, '山の日'); }
+    add(9, nthMon(9, 3), '敬老の日'); add(11, 3, '文化の日'); add(11, 23, '勤労感謝の日');
+    if (y === 2019) { add(4, 30, '休日'); add(5, 1, '天皇の即位の日'); add(5, 2, '休日'); add(10, 22, '即位礼正殿の儀'); }
+    const D = (s) => Date.parse(s + 'T00:00:00Z'), S = (t) => new Date(t).toISOString().slice(0, 10);
+    [...m.keys()].sort().forEach((d) => { if (new Date(D(d)).getUTCDay() === 0) { let t = D(d) + 864e5; while (m.has(S(t))) t += 864e5; m.set(S(t), '振替休日'); } });
+    [...m.keys()].sort().forEach((d) => { const t = D(d) + 864e5, n = S(t); if (!m.has(n) && m.has(S(t + 864e5)) && new Date(t).getUTCDay() !== 0 && n.slice(0, 4) === String(y)) m.set(n, '国民の休日'); });
+    add(1, 2, '年始'); add(1, 3, '年始'); add(12, 31, '年末');
+    holCache.set(y, m); return m;
+  };
+  const holOf = (d) => holidaysOf(+d.slice(0, 4)).get(d) || null;
+  const jstDate = (t) => `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+  const nowInfo = () => { const t = jstNow(), hol = holOf(jstDate(t)); return { wd: hol ? '日' : DAYS[(t.getDay() + 6) % 7], h: Math.min(22, Math.max(6, t.getHours())), hol }; };
+  const tick = () => {
+    const t = jstNow(); $('clock').replaceChildren(el('small', null, 'いま'), document.createTextNode(`${DAYS[(t.getDay() + 6) % 7]} ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`));
+    // 「いま」を見ているあいだは、時刻が進んだら自動で次の時間に切り替える
+    if (typeof A !== 'undefined' && A && S.follow) { const n = nowInfo(); if (n.wd !== S.wd || n.h !== S.h) { S.wd = n.wd; S.h = n.h; S.open = null; renderAll(); } }
+  };
+
+  setInterval(tick, 30000); document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
 
   // ===== 位置の辞書 =====
   let GEO = null;
@@ -740,13 +779,14 @@ details.panel:not([open]) { padding-block: 8px; }
     for (const x of recs) {
       const k = x.d + '|' + x.t + '|' + nz(x.pu); if (seen.has(k)) continue; seen.add(k);
       const p = resolve(x.pu); const q = x.dp ? resolve(x.dp) : null;
-      R.push({ ...x, wd: wdOf(x.d), h: Math.floor(x.t / 60), p, q });
+      const hol = holOf(x.d);
+      R.push({ ...x, wd: wdOf(x.d), wk: hol ? '日' : wdOf(x.d), hol, h: Math.floor(x.t / 60), p, q });
     }
     R.sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : a.t - b.t);
     const info = new Map(); // key → {area,type,ll}
     R.forEach((x) => [x.p, x.q].forEach((r) => { if (r && !info.has(r.key)) info.set(r.key, r); }));
     const days = new Map(); DAYS.forEach((w) => days.set(w, new Set()));
-    R.forEach((x) => days.get(x.wd).add(x.d));
+    R.forEach((x) => days.get(x.wk).add(x.d)); // 祝日は日曜に数える
     const pairs = [];
     for (let i = 0; i + 1 < R.length; i++) {
       const a = R[i], b = R[i + 1];
@@ -760,17 +800,18 @@ details.panel:not([open]) { padding-block: 8px; }
   // いま：重みつきの目安
   const nowModel = (B, wd, h, opts = {}) => {
     const R = opts.R || B.R, ref = dnum(opts.ref || B.last), half = 365;
-    const expo = {}; DAYS.forEach((w) => { let e = 0; (opts.days || B.days).get(w).forEach((d) => { e += Math.pow(0.5, (ref - dnum(d)) / half); }); expo[w] = e; });
+    const rw = opts.rain ? (d, hh) => (rainAt(d, hh) === 1 ? 3 : 1) : () => 1; // 雨のとき：雨だった時間の記録を3倍に数える
+    const expo = {}; DAYS.forEach((w) => { let e = 0; (opts.days || B.days).get(w).forEach((d) => { e += Math.pow(0.5, (ref - dnum(d)) / half) * rw(d, h); }); expo[w] = e; });
     const hw = (dh) => dh === 0 ? 1 : dh === 1 ? 0.5 : dh === 2 ? 0.15 : 0;
     const sc = new Map(), raw = new Map(), kms = new Map();
     for (const x of R) {
       const w = hw(Math.abs(x.h - h));
       if (!w) continue;
-      const ww = x.wd === wd ? 1 : isWE(x.wd) === isWE(wd) ? 0.35 : 0.2;
-      if (!expo[x.wd]) continue;
-      sc.set(x.p.key, (sc.get(x.p.key) || 0) + ww * w * Math.pow(0.5, (ref - dnum(x.d)) / half) / expo[x.wd]);
-      if (x.wd === wd && (x.h === h || x.h === h + 1)) { raw.set(x.p.key, (raw.get(x.p.key) || 0) + 1); }
-      if (x.wd === wd && Math.abs(x.h - h) <= 1 && x.km != null) { const a = kms.get(x.p.key) || []; a.push(x.km); kms.set(x.p.key, a); }
+      const ww = x.wk === wd ? 1 : isWE(x.wk) === isWE(wd) ? 0.35 : 0.2;
+      if (!expo[x.wk]) continue;
+      sc.set(x.p.key, (sc.get(x.p.key) || 0) + ww * w * rw(x.d, x.h) * Math.pow(0.5, (ref - dnum(x.d)) / half) / expo[x.wk]);
+      if (x.wk === wd && (x.h === h || x.h === h + 1)) { raw.set(x.p.key, (raw.get(x.p.key) || 0) + 1); }
+      if (x.wk === wd && Math.abs(x.h - h) <= 1 && x.km != null) { const a = kms.get(x.p.key) || []; a.push(x.km); kms.set(x.p.key, a); }
     }
     return [...sc.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([k, s]) => {
       let ks = kms.get(k) || [];
@@ -813,10 +854,10 @@ details.panel:not([open]) { padding-block: 8px; }
     if (ds.length < 40) return null;
     const cut = ds[Math.floor(ds.length * 0.75)];
     const tr = B.R.filter((x) => x.d < cut), te = B.R.filter((x) => x.d >= cut);
-    const days = new Map(); DAYS.forEach((w) => days.set(w, new Set())); tr.forEach((x) => days.get(x.wd).add(x.d));
+    const days = new Map(); DAYS.forEach((w) => days.set(w, new Set())); tr.forEach((x) => days.get(x.wk).add(x.d));
     const cache = new Map(); let h5 = 0, n1 = 0;
     const saveA = A; A = { kmAll: new Map() };
-    te.forEach((x) => { const k = x.wd + x.h; if (!cache.has(k)) cache.set(k, nowModel(B, x.wd, x.h, { R: tr, days, ref: cut }).map((p) => p.key)); n1++; if (cache.get(k).slice(0, 5).includes(x.p.key)) h5++; });
+    te.forEach((x) => { const k = x.wk + x.h; if (!cache.has(k)) cache.set(k, nowModel(B, x.wk, x.h, { R: tr, days, ref: cut }).map((p) => p.key)); n1++; if (cache.get(k).slice(0, 5).includes(x.p.key)) h5++; });
     const ptr = B.pairs.filter((x) => x.d < cut), pte = B.pairs.filter((x) => x.d >= cut);
     A = { info: B.info, kmAll: new Map() };
     let a3 = 0, a5 = 0; const c2 = new Map();
@@ -825,9 +866,75 @@ details.panel:not([open]) { padding-block: 8px; }
     return { cut, n: te.length, now5: h5 / n1, m: pte.length, after3: pte.length ? a3 / pte.length : null, after5: pte.length ? a5 / pte.length : null };
   };
 
+  // ===== 雨（Open-Meteo。キー不要・無料。送るのは記録の中心のおおよその位置（0.1度に丸める）と日付だけ） =====
+  const RAIN = { la: null, lo: null, hist: {}, now: null, nowAt: 0, count: 0, busy: false };
+  const rainAt = (d, h) => { const v = RAIN.hist[d]; return v ? +v[h] : null; };
+  const rainUsable = () => RAIN.count >= 20; // 雨の中で乗せた記録が少ないうちは使わない
+  const rainCenter = () => {
+    const ls = A.R.filter((x) => x.p && x.p.ll).map((x) => x.p.ll); if (!ls.length) return null;
+    const md = (i) => median(ls.map((v) => v[i]));
+    return [Math.round(md(0) * 10) / 10, Math.round(md(1) * 10) / 10];
+  };
+  const rainCount = () => { RAIN.count = A ? A.R.filter((x) => rainAt(x.d, x.h) === 1).length : 0; };
+  const loadRain = async () => {
+    if (!A || !A.R.length || RAIN.busy) return; const c = rainCenter(); if (!c) return;
+    RAIN.busy = true;
+    try {
+      let saved = null; try { saved = JSON.parse(store.get('navi-rain') || 'null'); } catch (e) {}
+      if (saved && saved.la === c[0] && saved.lo === c[1]) RAIN.hist = saved.d || {}; else RAIN.hist = {};
+      RAIN.la = c[0]; RAIN.lo = c[1];
+      // 過去の雨：記録のある日のうち、まだ取っていない日（過去のデータは5日ほど遅れて出るので、6日より前だけ）
+      const lim = jstDate(new Date(jstNow().getTime() - 6 * 864e5));
+      const need = [...new Set(A.R.map((x) => x.d))].filter((d) => d <= lim && !RAIN.hist[d]).sort();
+      const spans = []; need.forEach((d) => { const l = spans[spans.length - 1]; if (l && dnum(d) - dnum(l[1]) <= 7 && dnum(d) - dnum(l[0]) < 366) l[1] = d; else spans.push([d, d]); });
+      for (const [a, b] of spans.slice(0, 40)) {
+        const u = `https://archive-api.open-meteo.com/v1/archive?latitude=${c[0]}&longitude=${c[1]}&start_date=${a}&end_date=${b}&hourly=precipitation&timezone=Asia%2FTokyo`;
+        const j = await (await fetch(u)).json(); const t = (j.hourly || {}).time || [], p = (j.hourly || {}).precipitation || [];
+        t.forEach((ts, i) => { const d = ts.slice(0, 10), h = +ts.slice(11, 13); const v = RAIN.hist[d] || '000000000000000000000000'; RAIN.hist[d] = v.slice(0, h) + (p[i] != null && p[i] >= 0.5 ? '1' : '0') + v.slice(h + 1); });
+      }
+      store.set('navi-rain', JSON.stringify({ la: c[0], lo: c[1], d: RAIN.hist }));
+      rainCount();
+      await rainNow();
+    } catch (e) { /* 電波がない・混んでいるときは雨なしで続ける */ }
+    RAIN.busy = false;
+    if (A) renderNow();
+  };
+  const rainNow = async () => {
+    if (RAIN.la == null || Date.now() - RAIN.nowAt < 15 * 60000) return;
+    const j = await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${RAIN.la}&longitude=${RAIN.lo}&hourly=precipitation&timezone=Asia%2FTokyo&forecast_days=2`)).json();
+    const t = jstNow(), key = `${jstDate(t)}T${String(t.getHours()).padStart(2, '0')}:00`;
+    const i = ((j.hourly || {}).time || []).indexOf(key); const p = (j.hourly || {}).precipitation || [];
+    if (i >= 0) { RAIN.now = Math.max(p[i] || 0, p[i + 1] || 0); RAIN.nowAt = Date.now(); }
+  };
+  const renderRain = (on, isNow) => {
+    const row = $('rain-row'); row.hidden = !rainUsable(); if (row.hidden) return;
+    $('rain-chip').setAttribute('aria-pressed', String(!!on));
+    const fc = RAIN.now == null ? '' : RAIN.now >= 0.5 ? `この1〜2時間は雨の予報（${fmt1(RAIN.now)}mm）` : 'この1〜2時間は雨の予報なし';
+    $('rain-note').textContent = isNow ? fc : '';
+  };
+
+  // ===== いまいる場所（端末の中だけで使う。どこにも送らない） =====
+  let ME = null;
+  const kmBetween = (a, b) => { const R = 6371, r = Math.PI / 180, dl = (b[0] - a[0]) * r, dn = (b[1] - a[1]) * r; const h = Math.sin(dl / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dn / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
+  const distTo = (k) => { if (!ME || Date.now() - ME.t > 30 * 60000) return null; const i = infoOf(k); return i.ll ? kmBetween(ME.ll, i.ll) : null; };
+  const kmTxt = (d) => d < 0.3 ? 'すぐそば' : `ここから約${fmt1(d)}km`;
+  const nearest = (list) => list.map((p) => ({ key: p.key, d: distTo(p.key) })).filter((x) => x.d != null).sort((a, b) => a.d - b.d)[0] || null;
+  const setMe = (lat, lng) => { const first = !ME; ME = { ll: [lat, lng], t: Date.now() }; if (first && A && S.tab === 'now') renderNow(); };
+  const askMe = () => { // 前に地図で現在地を出した人だけ（許可の確認を急に出さないため）
+    if (!navigator.geolocation || !geoOn()) return;
+    navigator.geolocation.getCurrentPosition((p) => setMe(p.coords.latitude, p.coords.longitude), () => {}, { enableHighAccuracy: false, maximumAge: 120000, timeout: 15000 });
+  };
+
+  // ===== 画面を消さない（Screen Wake Lock） =====
+  let wakeLock = null;
+  const wakeWant = () => store.get('navi-wake') === '1';
+  const wakeOn = async () => { if (!wakeWant() || !('wakeLock' in navigator) || document.hidden) return; try { wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {} };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { wakeOn(); askMe(); if (RAIN.la != null) rainNow().then(() => { if (A && S.follow) renderNow(); }).catch(() => {}); } });
+
   // ===== 画面 =====
-  const S = { tab: 'now', wd: null, h: null, dropArea: null, dropPlace: null, dropBand: null, mapScope: 'slot', open: null, sample: false };
+  const S = { follow: true, rain: null, tab: 'now', wd: null, h: null, dropArea: null, dropPlace: null, dropBand: null, mapScope: 'slot', open: null, sample: false };
   { const n = nowInfo(); S.wd = n.wd; S.h = n.h; S.dropBand = bandOf(n.h); }
+  tick();
   const infoOf = (k) => A.info.get(k) || { area: '', type: '', ll: null };
   const short = (k) => { const i = infoOf(k); return i.type === '住所' && k.startsWith(i.area) && k.length > i.area.length ? k.slice(i.area.length) : k; };
   const subOf = (k) => { const i = infoOf(k); return i.type === '駅' ? '駅' : i.type === '住所' ? i.area : 'その他'; };
@@ -881,11 +988,13 @@ details.panel:not([open]) { padding-block: 8px; }
     $('now-wd').replaceChildren(...DAYS.map((d) => { const b = el('button', 'chip', d); b.type = 'button'; b.setAttribute('aria-pressed', String(d === S.wd)); b.onclick = () => { S.wd = d; S.open = null; renderAll(); }; return b; }));
     $('h-val').textContent = `${S.h}:00〜${S.h + 2}:00`;
     const days = A.days.get(S.wd).size;
-    const rawRows = A.R.filter((x) => x.wd === S.wd && (x.h === S.h || x.h === S.h + 1));
-    const live = nowInfo(); const isNow = live.wd === S.wd && live.h === S.h;
-    $('now-basis').textContent = `${S.wd}曜の記録 ${days}日分・この時間 ${rawRows.length}回${isNow ? '・いまの時刻' : ''}`;
+    const rawRows = A.R.filter((x) => x.wk === S.wd && (x.h === S.h || x.h === S.h + 1));
+    const live = nowInfo(); const isNow = live.wd === S.wd && live.h === S.h; S.follow = isNow;
+    $('now-basis').textContent = `${S.wd}曜の記録 ${days}日分（祝日は日曜に数えます）・この時間 ${rawRows.length}回${isNow ? '・いまの時刻' : ''}${isNow && live.hol ? `・今日は${live.hol}なので日曜として見ています` : ''}`;
     $('now-reset').hidden = isNow;
-    const list = nowModel(A, S.wd, S.h);
+    const rainOn = rainUsable() && (S.rain === null ? isNow && RAIN.now != null && RAIN.now >= 0.5 : S.rain);
+    renderRain(rainOn, isNow);
+    const list = nowModel(A, S.wd, S.h, { rain: rainOn });
     const hero = $('hero'); hero.replaceChildren();
     if (!list.length) hero.append(el('div', 'k', 'この時間の記録'), el('div', 'big', '記録がありません'), el('div', 'why', '時刻や曜日を変えてみてください。'));
     else {
@@ -894,7 +1003,10 @@ details.panel:not([open]) { padding-block: 8px; }
       const alts = el('div', 'alts'); list.slice(1, 3).forEach((p) => alts.append(el('span', null, `次点 ${p.key}`)));
       const long = list.slice(0, 8).filter((p) => p.avg >= 3.5).sort((a, b) => b.avg - a.avg)[0];
       if (long && long.key !== top.key) alts.append(el('span', null, `長距離なら ${long.key}（平均${fmt1(long.avg)}km）`));
+      const near = nearest(list.slice(0, 6));
+      if (near && !list.slice(0, 3).some((p) => p.key === near.key) && distTo(top.key) > near.d + 1) alts.append(el('span', null, `近くなら ${near.key}（${kmTxt(near.d)}）`));
       hero.append(alts);
+      if (rainOn) hero.append(el('div', 'why', `雨の時間の記録を3倍に数えた順位です（雨の中で乗せた記録 ${fmt0(RAIN.count)}回）。`));
       if (rawRows.length < 15) hero.append(el('div', 'why', 'この曜日・時間の記録が少ないため、前後の時間や似た曜日の記録も加えて順位を出しています。'));
     }
     drawMap($('now-map'), $('now-map-info'), { rows: rawRows, pins: list.slice(0, 5).map((p, i) => ({ key: p.key, rank: i + 1, desc: `目安${fmt2(p.score)}回/日・実績${p.raw}回` })), labelTop: 3, onFull: () => { S.mapScope = 'slot'; setTab('map'); } });
@@ -906,7 +1018,8 @@ details.panel:not([open]) { padding-block: 8px; }
       const hd = el('div', 'hd'); hd.append(el('span', 'rank', i + 1));
       const nm = el('div'); nm.append(el('div', 'nm', p.key), el('div', 'wd', subOf(p.key)));
       const cnt = el('div', 'cnt', fmt2(p.score)); cnt.append(el('small', null, '回/日 目安')); hd.append(nm, cnt);
-      c.append(hd, el('div', 'metaline', `実績 ${p.raw}回・平均 ${fmt1(p.avg)}km` + (p.l5 >= 0.25 ? `・5km以上が${Math.round(p.l5 * 100)}%` : '')));
+      const dk = distTo(p.key);
+      c.append(hd, el('div', 'metaline', `実績 ${p.raw}回・平均 ${fmt1(p.avg)}km` + (p.l5 >= 0.25 ? `・5km以上が${Math.round(p.l5 * 100)}%` : '') + (dk != null ? `・${kmTxt(dk)}` : '')));
       if (S.open === p.key) c.append(spark(p.key), gmLinks(p.key));
       c.onclick = () => { S.open = S.open === p.key ? null : p.key; renderNow(); };
       c.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); c.click(); } };
@@ -931,7 +1044,7 @@ details.panel:not([open]) { padding-block: 8px; }
 
   const spark = (k) => {
     const box = el('div', 'spark');
-    const rows = A.R.filter((x) => x.wd === S.wd && x.p.key === k);
+    const rows = A.R.filter((x) => x.wk === S.wd && x.p.key === k);
     const hours = d3.range(6, 24); const vals = hours.map((h) => rows.filter((x) => x.h === h).length);
     const W = 300, H = 56, bw = W / hours.length; const y = d3.scaleLinear().domain([0, d3.max(vals) || 1]).range([0, H - 16]);
     const svg = d3.create('svg').attr('viewBox', `0 0 ${W} ${H}`).attr('role', 'img').attr('aria-label', `${k}の${S.wd}曜の時間ごとの乗車回数`);
@@ -1127,7 +1240,7 @@ details.panel:not([open]) { padding-block: 8px; }
       // 現在地：端末の中で地図に出すだけ。どこにも送らない
       const geo = new ML.GeolocateControl({ positionOptions: { enableHighAccuracy: true, maximumAge: 10000 }, trackUserLocation: true, showAccuracyCircle: false, fitBoundsOptions: { maxZoom: 14.5 } });
       map.addControl(geo, 'bottom-right');
-      geo.on('geolocate', () => lsSet('navi-geo', '1'));
+      geo.on('geolocate', (e) => { lsSet('navi-geo', '1'); if (e && e.coords) setMe(e.coords.latitude, e.coords.longitude); });
       geo.on('error', (e) => { if (e && e.code === 1) lsSet('navi-geo', ''); });
       // はじめに見せる範囲：おすすめのピンと降ろした場所。なければ回数の多い町
       const pts = [...pins.map((p) => ll(p.key)), ...(org ? [org] : [])];
@@ -1185,7 +1298,7 @@ details.panel:not([open]) { padding-block: 8px; }
     if (S.mapScope === 'slot') {
       $('map-title').textContent = `${S.wd}曜 ${S.h}時台から2時間・お客さんがつきやすい場所`;
       pins = nowModel(A, S.wd, S.h).slice(0, 8).map((p, i) => ({ key: p.key, rank: i + 1, main: `${fmt2(p.score)}回/日`, desc: `実績${p.raw}回・平均${fmt1(p.avg)}km` }));
-      opt = { rows: A.R.filter((x) => x.wd === S.wd && (x.h === S.h || x.h === S.h + 1)) };
+      opt = { rows: A.R.filter((x) => x.wk === S.wd && (x.h === S.h || x.h === S.h + 1)) };
     } else if (S.mapScope === 'after') {
       if (!S.dropPlace) renderAfter();
       $('map-title').textContent = `${S.dropPlace || '—'}で降ろしたあと・次のお客さんの場所`;
@@ -1221,7 +1334,7 @@ details.panel:not([open]) { padding-block: 8px; }
       if (bt.after3 != null) { row('降ろしたあと：次の乗車地が上位3つに入った', Math.round(bt.after3 * 100) + '%'); row('降ろしたあと：上位5つに入った', Math.round(bt.after5 * 100) + '%'); }
       row('いま：乗車地が上位5つに入った', Math.round(bt.now5 * 100) + '%');
     }
-    const hours = d3.range(6, 24); const cnt = new Map(); R.forEach((x) => { const k = x.wd + '|' + x.h; cnt.set(k, (cnt.get(k) || 0) + 1); });
+    const hours = d3.range(6, 24); const cnt = new Map(); R.forEach((x) => { const k = x.wk + '|' + x.h; cnt.set(k, (cnt.get(k) || 0) + 1); });
     const hb = $('heat'); const W = Math.max(300, hb.clientWidth || 340), ml = 20, cw = (W - ml) / hours.length, ch = Math.min(30, cw * 1.25), H = 4 + ch * 7 + 16;
     const per = (d, h) => (cnt.get(d + '|' + h) || 0) / Math.max(1, A.days.get(d).size);
     const mx = d3.max(DAYS.flatMap((d) => hours.map((h) => per(d, h)))) || 1;
@@ -1237,7 +1350,7 @@ details.panel:not([open]) { padding-block: 8px; }
     if (mon.length) { const best = mon.reduce((a, b) => b[1] > a[1] ? b : a); ms.append('text').attr('x', x(best[0]) + x.bandwidth() / 2).attr('y', y(best[1]) - 3).attr('text-anchor', 'middle').text(best[1]).style('fill', 'var(--fg)'); }
     mb.replaceChildren(ms.node());
     const lt = $('long-table'); lt.replaceChildren();
-    R.filter((x) => x.km != null).sort((a, b) => b.km - a.km).slice(0, 8).forEach((r) => { const tr = el('tr'); const a = el('td'); a.append(el('div', null, `${r.pu} → ${r.dp || '—'}`), el('div', 'd', `${r.d.replace(/-/g, '/')}（${r.wd}）${Math.floor(r.t / 60)}:${String(r.t % 60).padStart(2, '0')}`)); tr.append(a, el('td', 'r', fmt1(r.km) + 'km')); lt.append(tr); });
+    R.filter((x) => x.km != null).sort((a, b) => b.km - a.km).slice(0, 8).forEach((r) => { const tr = el('tr'); const a = el('td'); a.append(el('div', null, `${r.pu} → ${r.dp || '—'}`), el('div', 'd', `${r.d.replace(/-/g, '/')}（${r.wd}${r.hol ? '・祝' : ''}）${Math.floor(r.t / 60)}:${String(r.t % 60).padStart(2, '0')}`)); tr.append(a, el('td', 'r', fmt1(r.km) + 'km')); lt.append(tr); });
     const um = new Map(); R.forEach((x) => { if (!x.p.ll) um.set(x.pu, (um.get(x.pu) || 0) + 1); });
     const top = [...um.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
     $('unmatched').textContent = top.length ? `地図に出せなかった乗車地（多い順）：${top.map(([k, n]) => `${k}（${n}）`).join('、')}。区・市と町名を入れると地図に出ます。` : '';
@@ -1256,17 +1369,21 @@ details.panel:not([open]) { padding-block: 8px; }
     window.scrollTo({ top: 0 }); renderAll();
   };
   document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => setTab(b.dataset.tab)));
+  $('rain-chip').onclick = () => { const on = $('rain-chip').getAttribute('aria-pressed') === 'true'; S.rain = !on; S.open = null; renderAll(); };
   $('h-prev').onclick = () => { S.h = Math.max(6, S.h - 1); S.open = null; renderAll(); };
   $('h-next').onclick = () => { S.h = Math.min(22, S.h + 1); S.open = null; renderAll(); };
-  $('now-reset').onclick = () => { const n = nowInfo(); S.wd = n.wd; S.h = n.h; S.open = null; renderAll(); };
+  $('now-reset').onclick = () => { const n = nowInfo(); S.wd = n.wd; S.h = n.h; S.open = null; S.rain = null; renderAll(); };
   document.querySelectorAll('#map-scope .chip').forEach((b) => b.addEventListener('click', () => { S.mapScope = b.dataset.scope; renderMap(); }));
   let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (S.tab === 'map') setTab('map'); else renderAll(); }, 200); });
 
   // ===== 読み込み =====
   const showApp = () => {
     $('s-welcome').hidden = true; $('s-ai').hidden = true; $('s-share').hidden = true; ses.del('navi-screen'); $('tabs').hidden = false; $('samplebar').hidden = !S.sample;
-    const saved = store.get('navi-tab'); setTab(['now', 'after', 'map', 'log'].includes(saved) ? saved : 'now');
+    const saved = store.get('navi-tab'); setTab(['now', 'after', 'map', 'log'].includes(saved) ? saved : 'now');    rainCount(); askMe(); wakeOn(); setTimeout(loadRain, 300); // 雨と現在地は裏で取って、取れたら「いま」を描き直す
   };
+  $('wake').checked = wakeWant();
+  if (!('wakeLock' in navigator)) { $('wake').disabled = true; $('wake-note').textContent = 'この端末のブラウザでは使えません（iPhone は iOS 16.4 以降）。'; }
+  $('wake').onchange = () => { store.set('navi-wake', $('wake').checked ? '1' : ''); if ($('wake').checked) wakeOn(); else if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; } };
   const showWelcome = () => { A = null; $('s-ai').hidden = true; $('s-share').hidden = true; ['now', 'after', 'map', 'log'].forEach((k) => { $('s-' + k).hidden = true; }); $('tabs').hidden = true; $('samplebar').hidden = true; $('s-welcome').hidden = false; document.body.classList.remove('mapmode'); };
   const showErr = (e) => { const b = $('load-err'); b.textContent = e.message; b.hidden = false; if (A) alertBox(e.message); };
   // 読み取った記録を集計して、この端末に保存する
