@@ -92,6 +92,11 @@ button:focus-visible, a:focus-visible, .card:focus-visible, .mcard:focus-visible
 .evtime { font-family: var(--num); font-weight: 700; font-size: 15px; }
 .evtime small { font-family: var(--font); font-weight: 400; color: var(--muted); font-size: 12px; margin-left: 6px; }
 .evkind { display: inline-block; font-size: 11px; border-radius: 999px; padding: 1px 8px; background: var(--surface-2, var(--surface)); border: 1px solid var(--line); color: var(--muted); margin-right: 6px; }
+.gm.wrap { display: flex; flex-wrap: wrap; gap: 6px; }
+#now-sort { margin: 2px 0 8px; }
+#now-list.near > :first-child .rank { background: var(--surface-2); color: var(--fg); }
+#now-list.near .rank.r1 { background: var(--accent); color: var(--accent-ink); }
+#now-sort .chip { min-height: 34px; padding: 6px 12px; font-size: 13px; }
 .rainrow { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
 .rainrow .sub { margin: 0; }
 .row2 { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
@@ -461,6 +466,7 @@ details.panel:not([open]) { padding-block: 8px; }
         <button class="stepbtn" id="h-next" type="button" aria-label="1時間後">›</button>
       </div>
       <div class="row2"><p class="sub" id="now-basis">—</p><button class="ghost" id="now-reset" type="button">いまに戻す</button></div>
+      <p class="sub" id="rain-fc" hidden></p>
       <div class="rainrow" id="rain-row" hidden><button class="chip" id="rain-chip" type="button" aria-pressed="false">☂ 雨の日の記録で見る</button><span class="sub" id="rain-note"></span></div>
     </div>
     <section class="hero" id="hero" aria-live="polite"></section>
@@ -468,8 +474,22 @@ details.panel:not([open]) { padding-block: 8px; }
     <section class="sec">
       <h2>この時間にお客さんがついた場所</h2>
       <p class="sub">似た曜日・前後の時間・最近の記録を重く数えた、1日あたりの目安です。タップすると時間ごとの実績と地図のボタンが出ます。</p>
+      <div class="chips" id="now-sort" role="group" aria-label="並べ方" hidden><button class="chip" type="button" data-sort="score" aria-pressed="true">多い順</button><button class="chip" type="button" data-sort="near" aria-pressed="false">近い順</button></div>
       <div class="list" id="now-list"></div>
     </section>
+    <details class="panel fold" id="unkou"><summary>電車の運行情報（各社の公式ページ）</summary>
+      <p class="sub">遅れや運転見合わせがあると、駅でタクシーを待つ人が増えます。押すと各社の運行情報が開きます。</p>
+      <div class="gm wrap">
+        <a class="gmbtn" target="_blank" rel="noopener" href="https://traininfo.jreast.co.jp/train_info/kanto.aspx">JR東日本（関東）</a>
+        <a class="gmbtn" target="_blank" rel="noopener" href="https://www.tokyu.co.jp/unten2/unten.html">東急</a>
+        <a class="gmbtn" target="_blank" rel="noopener" href="https://www.odakyu.jp/cgi-bin/user/emg/emergency_bbs.pl">小田急</a>
+        <a class="gmbtn" target="_blank" rel="noopener" href="https://unkou.keikyu.co.jp/">京急</a>
+        <a class="gmbtn" target="_blank" rel="noopener" href="https://www.sotetsu.co.jp/train/status/">相鉄</a>
+        <a class="gmbtn" target="_blank" rel="noopener" href="https://www.keio.co.jp/unkou/unkou_pc.html">京王</a>
+        <a class="gmbtn" target="_blank" rel="noopener" href="https://www.city.yokohama.lg.jp/kotsu/">横浜市営地下鉄</a>
+        <a class="gmbtn" target="_blank" rel="noopener" href="https://www.tokyometro.jp/unkou/index.html">東京メトロ</a>
+      </div>
+    </details>
     <section class="sec" id="minna-now" hidden>
       <h2>みんなのデータでは</h2>
       <p class="sub" id="minna-now-sub"></p>
@@ -952,9 +972,16 @@ details.panel:not([open]) { padding-block: 8px; }
     const j = await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${RAIN.la}&longitude=${RAIN.lo}&hourly=precipitation&timezone=Asia%2FTokyo&forecast_days=2`)).json();
     const t = jstNow(), key = `${jstDate(t)}T${String(t.getHours()).padStart(2, '0')}:00`;
     const i = ((j.hourly || {}).time || []).indexOf(key); const p = (j.hourly || {}).precipitation || [];
-    if (i >= 0) { RAIN.now = Math.max(p[i] || 0, p[i + 1] || 0); RAIN.nowAt = Date.now(); }
+    if (i >= 0) { RAIN.now = Math.max(p[i] || 0, p[i + 1] || 0); RAIN.nowAt = Date.now(); RAIN.fc = p.slice(i, i + 6).map((v, k) => ({ h: (t.getHours() + k) % 24, p: v || 0 })); }
+  };
+  const renderRainFc = (isNow) => {
+    const b = $('rain-fc'); b.hidden = !(isNow && RAIN.fc);
+    if (b.hidden) return;
+    const wet = RAIN.fc.filter((x) => x.p >= 0.5);
+    b.textContent = wet.length ? '☂ 雨の予報：' + wet.map((x) => `${x.h}時 ${fmt1(x.p)}mm`).join('・') : '6時間先まで雨の予報はありません';
   };
   const renderRain = (on, isNow) => {
+    renderRainFc(isNow);
     const row = $('rain-row'); row.hidden = !rainUsable(); if (row.hidden) return;
     $('rain-chip').setAttribute('aria-pressed', String(!!on));
     const fc = RAIN.now == null ? '' : RAIN.now >= 0.5 ? `この1〜2時間は雨の予報（${fmt1(RAIN.now)}mm）` : 'この1〜2時間は雨の予報なし';
@@ -1110,9 +1137,15 @@ details.panel:not([open]) { padding-block: 8px; }
     const box = $('now-list'); box.replaceChildren();
     if (!list.length) box.append(el('div', 'empty', 'この曜日・時刻の記録はありません'));
     const max = list.length ? list[0].score : 1;
-    list.slice(0, 10).forEach((p, i) => {
+    const canNear = list.some((p) => distTo(p.key) != null);
+    $('now-sort').hidden = !canNear; if (!canNear) S.sort = 'score';
+    $('now-sort').querySelectorAll('.chip').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.sort === (S.sort || 'score'))));
+    const shown = list.slice(0, 10).map((p, i) => ({ ...p, rank: i + 1 }));
+    box.classList.toggle('near', S.sort === 'near');
+    if (S.sort === 'near') shown.sort((a, b) => (distTo(a.key) ?? 1e9) - (distTo(b.key) ?? 1e9));
+    shown.forEach((p) => { const i = p.rank - 1;
       const c = el('div', 'card'); c.tabIndex = 0; c.setAttribute('role', 'button'); c.setAttribute('aria-expanded', String(S.open === p.key));
-      const hd = el('div', 'hd'); hd.append(el('span', 'rank', i + 1));
+      const hd = el('div', 'hd'); hd.append(el('span', 'rank' + (i === 0 ? ' r1' : ''), i + 1));
       const nm = el('div'); nm.append(el('div', 'nm', p.key), el('div', 'wd', subOf(p.key)));
       const cnt = el('div', 'cnt', fmt2(p.score)); cnt.append(el('small', null, '回/日 目安')); hd.append(nm, cnt);
       const dk = distTo(p.key);
@@ -1470,6 +1503,7 @@ details.panel:not([open]) { padding-block: 8px; }
     window.scrollTo({ top: 0 }); renderAll();
   };
   document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => setTab(b.dataset.tab)));
+  $('now-sort').querySelectorAll('.chip').forEach((b) => { b.onclick = () => { S.sort = b.dataset.sort; S.open = null; renderNow(); }; });
   $('rain-chip').onclick = () => { const on = $('rain-chip').getAttribute('aria-pressed') === 'true'; S.rain = !on; S.open = null; renderAll(); };
   $('h-prev').onclick = () => { S.h = Math.max(6, S.h - 1); S.open = null; renderAll(); };
   $('h-next').onclick = () => { S.h = Math.min(22, S.h + 1); S.open = null; renderAll(); };
