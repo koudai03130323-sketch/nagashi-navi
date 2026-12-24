@@ -3,7 +3,7 @@
 // index.html・config.js・geo.json は、開くたびに裏で新しいものを取りにいくので、VERSION を上げなくても次に開いたときに新しくなる。
 const VERSION = 'v2';
 const CACHE = 'nagashi-navi-' + VERSION;
-const SHELL = ['./', 'config.js', 'geo.json', 'minna.json', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
+const SHELL = ['./', 'config.js', 'geo.json', 'minna.json', 'events.json', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 const D3 = 'https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js';
 const SHEETJS = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';
 const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];

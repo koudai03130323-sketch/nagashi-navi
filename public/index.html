@@ -73,6 +73,25 @@ button:focus-visible, a:focus-visible, .card:focus-visible, .mcard:focus-visible
 .stepval { text-align: center; display: grid; gap: 2px; }
 .stepval b { font-family: var(--num); font-size: 24px; font-variant-numeric: tabular-nums; }
 .stepval span { font-size: 12px; color: var(--muted); }
+.calhd { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; text-align: center; margin-bottom: 8px; }
+.calhd b { font-size: 16px; }
+.cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+.cal .wh { font-size: 11px; color: var(--muted); text-align: center; padding: 2px 0; }
+.cal .wh.sun, .cal .day.hol .dn, .cal .day.sun .dn { color: #e27a6e; }
+.cal .wh.sat, .cal .day.sat .dn { color: #6ea6e2; }
+.cal .day { font: inherit; color: var(--fg); background: var(--surface-2, var(--surface)); border: 1px solid transparent; border-radius: 10px; min-height: 52px; padding: 4px 2px; display: grid; align-content: start; justify-items: center; gap: 3px; cursor: pointer; }
+.cal .day.out { visibility: hidden; }
+.cal .day.past { opacity: .45; }
+.cal .day.today { border-color: var(--muted); }
+.cal .day[aria-selected="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.cal .dn { font-family: var(--num); font-size: 13px; font-weight: 700; }
+.cal .dots { display: flex; flex-wrap: wrap; gap: 2px; justify-content: center; max-width: 34px; }
+.cal .dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.cal .dots i.sp { background: #4fb39a; }
+.cal .dots i.fe { background: #e27a6e; }
+.evtime { font-family: var(--num); font-weight: 700; font-size: 15px; }
+.evtime small { font-family: var(--font); font-weight: 400; color: var(--muted); font-size: 12px; margin-left: 6px; }
+.evkind { display: inline-block; font-size: 11px; border-radius: 999px; padding: 1px 8px; background: var(--surface-2, var(--surface)); border: 1px solid var(--line); color: var(--muted); margin-right: 6px; }
 .rainrow { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
 .rainrow .sub { margin: 0; }
 .row2 { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
@@ -182,7 +201,7 @@ pre.csv { margin: 0; background: var(--surface-2); border-radius: 12px; padding:
 
 .tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 9; background: color-mix(in srgb, var(--surface) 94%, transparent); backdrop-filter: blur(10px); border-top: 1px solid var(--line); padding: 6px max(8px, env(safe-area-inset-left, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-right, 0px)); }
 .tabs[hidden] { display: none; }
-.tabs nav { max-width: 520px; margin: 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.tabs nav { max-width: 520px; margin: 0 auto; display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; }
 .tab { font: inherit; border: 0; background: transparent; color: var(--muted); display: grid; justify-items: center; gap: 3px; padding: 6px 0; border-radius: 12px; cursor: pointer; font-size: 11.5px; }
 .tab svg { width: 24px; height: 24px; }
 .tab[aria-selected="true"] { color: var(--fg); font-weight: 700; }
@@ -488,6 +507,23 @@ details.panel:not([open]) { padding-block: 8px; }
     <div class="mapsheet" id="map-sheet" aria-label="順位"></div>
   </main>
 
+  <!-- 催し -->
+  <main class="screen" id="s-ev" aria-label="横浜・川崎の催し" hidden>
+    <div class="sec">
+      <h2>横浜・川崎の催し</h2>
+      <p class="sub">大きな会場のコンサート・試合と、川崎市の祭りなど。終わる時刻は始まりからの目安です（公式の終演時刻ではありません）。</p>
+    </div>
+    <section class="panel">
+      <div class="calhd"><button class="stepbtn" id="cal-prev" type="button" aria-label="前の月">‹</button><b id="cal-title">—</b><button class="stepbtn" id="cal-next" type="button" aria-label="次の月">›</button></div>
+      <div class="cal" id="cal" role="grid" aria-label="催しのカレンダー"></div>
+    </section>
+    <section class="sec">
+      <h2 id="ev-day">—</h2>
+      <div class="list" id="ev-list"></div>
+    </section>
+    <p class="foot" id="ev-src"></p>
+  </main>
+
   <!-- 記録 -->
   <main class="screen" id="s-log" aria-label="記録" hidden>
     <div class="stats" id="log-stats"></div>
@@ -554,6 +590,7 @@ details.panel:not([open]) { padding-block: 8px; }
     <button class="tab" role="tab" type="button" data-tab="now" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>いま</button>
     <button class="tab" role="tab" type="button" data-tab="after" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h12"/><path d="M13 6l6 6-6 6"/></svg>降ろしたあと</button>
     <button class="tab" role="tab" type="button" data-tab="map" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg>地図</button>
+    <button class="tab" role="tab" type="button" data-tab="ev" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>催し</button>
     <button class="tab" role="tab" type="button" data-tab="log" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>記録</button>
   </nav>
 </div>
@@ -925,6 +962,54 @@ details.panel:not([open]) { padding-block: 8px; }
     navigator.geolocation.getCurrentPosition((p) => setMe(p.coords.latitude, p.coords.longitude), () => {}, { enableHighAccuracy: false, maximumAge: 120000, timeout: 15000 });
   };
 
+  // ===== 横浜・川崎の催し（public/events.json。GitHub Actions が毎朝 tools/fetch_events.py で作る） =====
+  let EV = null;
+  const evLL = (o) => o.ll || (EV && EV.venues[o.v] && EV.venues[o.v].ll) || null;
+  const evOn = (d) => (EV ? EV.items.filter((o) => o.d === d) : []);
+  const tmin = (t) => { if (!t) return null; const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+  const evKind = (o) => (o.k === 'スポーツ' ? 'sp' : o.k === '祭り' ? 'fe' : '');
+  // いまの2時間のうちに終わる催し（今日の分だけ）
+  const evEnding = (d, h) => evOn(d).filter((o) => { const e = tmin(o.e); return e != null && e >= h * 60 && e < (h + 2) * 60 + 30; });
+  const evCard = (o) => {
+    const c = el('div', 'card'); c.style.cursor = 'default';
+    const tm = el('div', 'evtime', o.s ? `${o.s}〜${o.e ? o.e + 'ごろ' : ''}` : '時刻は公式ページで');
+    if (o.s) tm.append(el('small', null, o.e ? '始まり〜終わりの目安' : '始まり'));
+    const nm = el('div'); nm.append(el('span', 'evkind', o.k || '催し'), document.createTextNode(o.t || '（名前なし）'));
+    const box = el('div', 'gm');
+    if (o.u) { const a = el('a', 'gmbtn', '公式ページ'); a.href = o.u; a.target = '_blank'; a.rel = 'noopener'; box.append(a); }
+    const ll = evLL(o);
+    if (ll) { const a = el('a', 'gmbtn nav', 'ここへナビ'); a.href = 'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=' + encodeURIComponent(ll.join(',')); a.target = '_blank'; a.rel = 'noopener'; box.append(a); }
+    const dk = ll && ME && Date.now() - ME.t < 30 * 60000 ? kmBetween(ME.ll, ll) : null;
+    c.append(tm, nm, el('div', 'metaline', o.v + (o.src === '川崎市' ? '（川崎市のイベント情報）' : '') + (dk != null ? `・${kmTxt(dk)}` : '')), box);
+    return c;
+  };
+  const CAL = { y: null, m: null, sel: null };
+  const renderEv = () => {
+    const today = jstDate(jstNow());
+    if (!CAL.sel) { CAL.sel = today; CAL.y = +today.slice(0, 4); CAL.m = +today.slice(5, 7); }
+    $('cal-title').textContent = `${CAL.y}年${CAL.m}月`;
+    const cal = $('cal'); cal.replaceChildren(...DAYS.map((w, i) => el('div', 'wh' + (i === 5 ? ' sat' : i === 6 ? ' sun' : ''), w)));
+    const first = new Date(Date.UTC(CAL.y, CAL.m - 1, 1)), lead = (first.getUTCDay() + 6) % 7, nd = new Date(Date.UTC(CAL.y, CAL.m, 0)).getUTCDate();
+    for (let i = 0; i < lead; i++) cal.append(el('div', 'day out'));
+    for (let d = 1; d <= nd; d++) {
+      const ds = `${CAL.y}-${String(CAL.m).padStart(2, '0')}-${String(d).padStart(2, '0')}`, wi = (lead + d - 1) % 7;
+      const b = el('button', 'day' + (wi === 5 ? ' sat' : wi === 6 ? ' sun' : '') + (holOf(ds) && holOf(ds) !== '年末' && holOf(ds) !== '年始' ? ' hol' : '') + (ds < today ? ' past' : '') + (ds === today ? ' today' : ''));
+      b.type = 'button'; b.setAttribute('aria-selected', String(ds === CAL.sel));
+      const list = evOn(ds), dots = el('span', 'dots'); list.slice(0, 6).forEach((o) => dots.append(el('i', evKind(o))));
+      b.append(el('span', 'dn', d), dots);
+      b.setAttribute('aria-label', `${CAL.m}月${d}日 催し${list.length}件`);
+      b.onclick = () => { CAL.sel = ds; renderEv(); };
+      cal.append(b);
+    }
+    const sd = CAL.sel, w = DAYS[(new Date(sd + 'T00:00:00Z').getUTCDay() + 6) % 7], hol = holOf(sd);
+    $('ev-day').textContent = `${+sd.slice(5, 7)}月${+sd.slice(8, 10)}日（${w}${hol ? '・' + hol : ''}）の催し`;
+    const L = evOn(sd).slice().sort((a, b) => (tmin(a.e) ?? 9999) - (tmin(b.e) ?? 9999));
+    $('ev-list').replaceChildren(...(L.length ? L.map(evCard) : [el('div', 'empty', EV ? 'この日の催しは見つかっていません' : '催しの予定を読み込めませんでした（電波のあるところで開き直してください）')]));
+    if (EV) $('ev-src').textContent = `予定の出どころ：${EV.sources.map((x) => x.name + (x.ok ? '' : '（読めず）')).join('・')}。${EV.made}に更新。川崎市のイベント情報は CC BY 2.1 JP。予定は変わることがあるので、公式ページで確かめてください。`;
+  };
+  $('cal-prev').onclick = () => { CAL.m--; if (CAL.m < 1) { CAL.m = 12; CAL.y--; } renderEv(); };
+  $('cal-next').onclick = () => { CAL.m++; if (CAL.m > 12) { CAL.m = 1; CAL.y++; } renderEv(); };
+
   // ===== 画面を消さない（Screen Wake Lock） =====
   let wakeLock = null;
   const wakeWant = () => store.get('navi-wake') === '1';
@@ -1006,6 +1091,7 @@ details.panel:not([open]) { padding-block: 8px; }
       const near = nearest(list.slice(0, 6));
       if (near && !list.slice(0, 3).some((p) => p.key === near.key) && distTo(top.key) > near.d + 1) alts.append(el('span', null, `近くなら ${near.key}（${kmTxt(near.d)}）`));
       hero.append(alts);
+      if (isNow) { const ends = evEnding(jstDate(jstNow()), S.h); if (ends.length) { const ev = el('div', 'alts'); ends.slice(0, 3).forEach((o) => ev.append(el('span', null, `催し ${o.v} ${o.e}ごろ終わり`))); hero.append(ev); } }
       if (rainOn) hero.append(el('div', 'why', `雨の時間の記録を3倍に数えた順位です（雨の中で乗せた記録 ${fmt0(RAIN.count)}回）。`));
       if (rawRows.length < 15) hero.append(el('div', 'why', 'この曜日・時間の記録が少ないため、前後の時間や似た曜日の記録も加えて順位を出しています。'));
     }
@@ -1263,12 +1349,12 @@ details.panel:not([open]) { padding-block: 8px; }
             const q = ['/', ['ln', ['+', 1, ['get', 'n']]], Math.log(1 + mx)]; // 回数の差が大きいので、対数でならす
             const color = ['interpolate', ['linear'], q, 0, ML_RAMP[0], 0.25, ML_RAMP[1], 0.5, ML_RAMP[2], 0.75, ML_RAMP[3], 1, ML_RAMP[4]];
             map.addSource(L.id, { type: 'geojson', data: fc });
-            // 丸と数字をひとつの記号にして、重なるときは回数の多いほうだけ出す（寄ると隠れていたものが出てくる）
+            // 色の丸（数字は出さない。タップで回数）。重なるときは回数の多いほうだけ出す（寄ると隠れていたものが出てくる）。名前は丸の下に薄く、入るときだけ
             map.addLayer({ id: L.id + '-c', type: 'symbol', source: L.id, minzoom: L.min, maxzoom: L.max, layout: {
               'icon-image': 'navi-dot', 'icon-size': ['interpolate', ['linear'], q, 0, L.r[0] / 16, 1, L.r[1] / 16], 'icon-allow-overlap': false, 'icon-padding': 1,
-              'text-field': ['format', ['to-string', ['get', 'n']], { 'font-scale': 1 }, '\n', {}, ['get', 'name'], { 'font-scale': 0.78 }], 'text-font': ['Noto Sans Regular'], 'text-size': ['interpolate', ['linear'], q, 0, 10, 1, 13], 'text-line-height': 1.1, 'text-offset': [0, 0.55], 'text-allow-overlap': false, 'text-padding': 1,
+              'text-field': ['get', 'name'], 'text-font': ['Noto Sans Regular'], 'text-size': 10.5, 'text-anchor': 'top', 'text-offset': [0, 1.1], 'text-allow-overlap': false, 'text-optional': true, 'text-padding': 1,
               'symbol-sort-key': ['-', 0, ['get', 'n']]
-            }, paint: { 'icon-color': color, 'icon-opacity': 0.82, 'icon-halo-color': '#ffffff', 'icon-halo-width': 1.5, 'text-color': '#1d2328', 'text-halo-color': 'rgba(255,255,255,.75)', 'text-halo-width': 1.2 } });
+            }, paint: { 'icon-color': color, 'icon-opacity': 0.82, 'icon-halo-color': '#ffffff', 'icon-halo-width': 1.5, 'text-color': '#6b7078', 'text-halo-color': 'rgba(255,255,255,.85)', 'text-halo-width': 1.2 } });
             map.on('click', L.id + '-c', (e) => { const f = e.features[0]; if (info) info.replaceChildren(el('b', null, f.properties.name), document.createTextNode(` ${fmt0(f.properties.n)}回`)); else new ML.Popup({ closeButton: false }).setLngLat(f.geometry.coordinates).setHTML(`<b style="color:#1d2328">${f.properties.name}</b><div style="color:#3a3f46">${fmt0(f.properties.n)}回</div>`).addTo(map); });
           });
         }
@@ -1357,10 +1443,10 @@ details.panel:not([open]) { padding-block: 8px; }
     $('data-info').textContent = S.sample ? 'いまはサンプル（架空の記録）です。この端末には保存していません。' : `この端末に ${fmt0(R.length)} 件（${ds[0].replace(/-/g, '/')}〜${ds[ds.length - 1].replace(/-/g, '/')}）を保存しています。`;
   };
 
-  const renderAll = () => { if (!A) return; renderNow(); if (S.tab === 'after') renderAfter(); if (S.tab === 'map') renderMap(); if (S.tab === 'log') { renderLog(); renderShare(); } };
+  const renderAll = () => { if (!A) return; renderNow(); if (S.tab === 'ev') renderEv(); if (S.tab === 'after') renderAfter(); if (S.tab === 'map') renderMap(); if (S.tab === 'log') { renderLog(); renderShare(); } };
   const setTab = (t) => {
     S.tab = t; store.set('navi-tab', t);
-    ['now', 'after', 'map', 'log'].forEach((k) => { $('s-' + k).hidden = k !== t; });
+    ['now', 'after', 'map', 'ev', 'log'].forEach((k) => { $('s-' + k).hidden = k !== t; });
     document.querySelectorAll('.tab').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === t)));
     document.body.classList.toggle('mapmode', t === 'map');
     const hd = document.querySelector('.top'), tb = $('tabs');
@@ -1379,12 +1465,12 @@ details.panel:not([open]) { padding-block: 8px; }
   // ===== 読み込み =====
   const showApp = () => {
     $('s-welcome').hidden = true; $('s-ai').hidden = true; $('s-share').hidden = true; ses.del('navi-screen'); $('tabs').hidden = false; $('samplebar').hidden = !S.sample;
-    const saved = store.get('navi-tab'); setTab(['now', 'after', 'map', 'log'].includes(saved) ? saved : 'now');    rainCount(); askMe(); wakeOn(); setTimeout(loadRain, 300); // 雨と現在地は裏で取って、取れたら「いま」を描き直す
+    const saved = store.get('navi-tab'); setTab(['now', 'after', 'map', 'ev', 'log'].includes(saved) ? saved : 'now');    rainCount(); askMe(); wakeOn(); setTimeout(loadRain, 300); // 雨と現在地は裏で取って、取れたら「いま」を描き直す
   };
   $('wake').checked = wakeWant();
   if (!('wakeLock' in navigator)) { $('wake').disabled = true; $('wake-note').textContent = 'この端末のブラウザでは使えません（iPhone は iOS 16.4 以降）。'; }
   $('wake').onchange = () => { store.set('navi-wake', $('wake').checked ? '1' : ''); if ($('wake').checked) wakeOn(); else if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; } };
-  const showWelcome = () => { A = null; $('s-ai').hidden = true; $('s-share').hidden = true; ['now', 'after', 'map', 'log'].forEach((k) => { $('s-' + k).hidden = true; }); $('tabs').hidden = true; $('samplebar').hidden = true; $('s-welcome').hidden = false; document.body.classList.remove('mapmode'); };
+  const showWelcome = () => { A = null; $('s-ai').hidden = true; $('s-share').hidden = true; ['now', 'after', 'map', 'ev', 'log'].forEach((k) => { $('s-' + k).hidden = true; }); $('tabs').hidden = true; $('samplebar').hidden = true; $('s-welcome').hidden = false; document.body.classList.remove('mapmode'); };
   const showErr = (e) => { const b = $('load-err'); b.textContent = e.message; b.hidden = false; if (A) alertBox(e.message); };
   // 読み取った記録を集計して、この端末に保存する
   const commit = ({ recs, bad }, mode) => {
@@ -1557,7 +1643,7 @@ details.panel:not([open]) { padding-block: 8px; }
   const aiErr = (msg) => { const b = $('ai-err'); b.textContent = msg || ''; b.hidden = !msg; };
   const aiReset = () => { draft = []; $('ai-text').value = ''; aiErr(''); renderDraft(); };
   const openAI = () => {
-    ['now', 'after', 'map', 'log'].forEach((k) => { $('s-' + k).hidden = true; });
+    ['now', 'after', 'map', 'ev', 'log'].forEach((k) => { $('s-' + k).hidden = true; });
     $('s-welcome').hidden = true; $('tabs').hidden = true; $('samplebar').hidden = true; document.body.classList.remove('mapmode');
     $('s-ai').hidden = false; ses.set('navi-screen', 'ai');
     if (!$('ai-text').value) $('ai-text').value = store.get('navi-ai-text') || '';
@@ -1679,7 +1765,7 @@ details.panel:not([open]) { padding-block: 8px; }
   const openShare = (first) => {
     $('share-first').hidden = !LOCKED() && first !== true;
     $('share-back').hidden = LOCKED(); $('share-locked').hidden = true;
-    ['now', 'after', 'map', 'log'].forEach((k) => { $('s-' + k).hidden = true; });
+    ['now', 'after', 'map', 'ev', 'log'].forEach((k) => { $('s-' + k).hidden = true; });
     $('s-welcome').hidden = true; $('s-ai').hidden = true; $('tabs').hidden = true; $('samplebar').hidden = true; document.body.classList.remove('mapmode');
     $('share-agree').checked = false; $('share-yes').disabled = true;
     $('s-share').hidden = false; renderShare(); window.scrollTo({ top: 0 });
@@ -1787,6 +1873,7 @@ details.panel:not([open]) { padding-block: 8px; }
   $('try-sample').addEventListener('click', () => { resolveCache.clear(); analyse(toRecords(makeSample()).recs); S.sample = true; showApp(); });
 
   // 起動
+  fetch('events.json').then((r) => (r.ok ? r.json() : null)).then((j) => { if (j && j.v === 1 && Array.isArray(j.items)) { EV = j; renderAll(); } }).catch(() => {});
   fetch('minna.json').then((r) => (r.ok ? r.json() : null)).then((j) => { if (j && j.v === 1 && j.rides > 0 && j.drivers >= 3) { MINNA = j; renderAll(); } }).catch(() => {});
   const wantAI = ses.get('navi-screen') === 'ai'; // AIアプリから戻ってきてページが読み直されたとき、同じ画面に戻す
   fetch('geo.json').then((r) => { if (!r.ok) throw new Error('geo.json ' + r.status); return r.json(); }).then((g) => {
