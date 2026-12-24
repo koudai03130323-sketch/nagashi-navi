@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
 <title>流しナビ</title>
-<meta name="description" content="タクシーの乗務記録から、いま・どこへ行けば客がつきやすいかを出すアプリ。記録は端末の中だけに保存します。">
+<meta name="description" content="タクシーの乗務記録から、いま・どこへ行けばお客さんがつきやすいかを出すアプリ。記録は端末の中だけに保存します。">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f4f2ee" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0f1318" media="(prefers-color-scheme: dark)">
@@ -157,6 +157,8 @@ button:focus-visible, a:focus-visible, .card:focus-visible, .mcard:focus-visible
 .mlorigin { display: flex; flex-direction: column; align-items: center; gap: 2px; pointer-events: none; }
 .mlorigin i { width: 16px; height: 16px; border-radius: 50%; background: #1f8a6a; border: 3px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.3); }
 .mlorigin span { font: 700 11px var(--font); color: #1d2328; text-shadow: 0 0 3px #fff, 0 0 3px #fff; }
+.mlpin.hid { visibility: hidden; pointer-events: none; }
+.mlpin.nolab span { display: none; }
 .mllv { position: absolute; left: 8px; top: 8px; font-size: 10.5px; line-height: 1.4; background: rgba(255,255,255,.88); color: #3a3f46; padding: 4px 9px; border-radius: 10px; pointer-events: none; }
 .mllv b { color: #1d2328; }
 .mllv i { display: inline-block; width: 56px; height: 6px; border-radius: 3px; vertical-align: middle; margin: 0 4px; background: linear-gradient(90deg, #2c7f8f, #4fb39a, #a8d06a, #f2c14e, #f28c38); }
@@ -258,7 +260,7 @@ details.panel:not([open]) { padding-block: 8px; }
 
   <!-- はじめの画面（記録がまだないとき） -->
   <section class="welcome" id="s-welcome" hidden>
-    <p class="big">自分の乗務記録から、いま・どこへ行けば客がつきやすいかを出すアプリです。</p>
+    <p class="big">自分の乗務記録から、いま・どこへ行けばお客さんがつきやすいかを出すアプリです。</p>
     <label class="drop" id="drop">
       <input type="file" id="file" accept=".csv,.xlsx,.xls,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel">
       <span class="primary">記録のファイルを選ぶ</span>
@@ -443,7 +445,7 @@ details.panel:not([open]) { padding-block: 8px; }
     <section class="hero" id="hero" aria-live="polite"></section>
     <div class="panel"><div class="mapbox" id="now-map"></div><div class="info" id="now-map-info">番号をタップすると詳しく出ます。</div></div>
     <section class="sec">
-      <h2>この時間に客がついた場所</h2>
+      <h2>この時間にお客さんがついた場所</h2>
       <p class="sub">似た曜日・前後の時間・最近の記録を重く数えた、1日あたりの目安です。タップすると時間ごとの実績と地図のボタンが出ます。</p>
       <div class="list" id="now-list"></div>
     </section>
@@ -463,9 +465,9 @@ details.panel:not([open]) { padding-block: 8px; }
       <div class="chips" id="drop-band" role="group" aria-label="時間帯"></div>
     </div>
     <section class="hero" id="after-hero" aria-live="polite"></section>
-    <div class="panel"><div class="mapbox" id="after-map"></div><div class="info" id="after-map-info">線は降ろした場所から次の客の場所へ。</div></div>
+    <div class="panel"><div class="mapbox" id="after-map"></div><div class="info" id="after-map-info">線は降ろした場所から次のお客さんの場所へ。</div></div>
     <section class="sec">
-      <h2>次の客を乗せた場所</h2>
+      <h2>次のお客さんを乗せた場所</h2>
       <p class="sub">同じ日の次の乗車がどこだったかの順位です。「空車」は次の乗車までの時間の中央値。タップで地図のボタンが出ます。</p>
       <div class="list" id="after-list"></div>
     </section>
@@ -508,7 +510,7 @@ details.panel:not([open]) { padding-block: 8px; }
       <div class="months" id="months"></div>
     </section>
     <section class="sec">
-      <h2>長めの客がつきやすい乗り場</h2>
+      <h2>長めのお客さんがつきやすい乗り場</h2>
       <p class="sub">全期間で10回以上乗せた場所を、平均距離の長い順に並べています。タップで地図のボタンが出ます。</p>
       <div class="list" id="long-list"></div>
     </section>
@@ -895,7 +897,7 @@ details.panel:not([open]) { padding-block: 8px; }
     if (!list.length) hero.append(el('div', 'k', 'この時間の記録'), el('div', 'big', '記録がありません'), el('div', 'why', '時刻や曜日を変えてみてください。'));
     else {
       const top = list[0];
-      hero.append(el('div', 'k', `${S.wd}曜 ${S.h}時台からの2時間、客がつきやすい場所`), el('div', 'big', top.key), el('div', 'why', `目安は1日あたり${fmt2(top.score)}回。この曜日・時間の実績は${top.raw}回で、平均${fmt1(top.avg)}km。`));
+      hero.append(el('div', 'k', `${S.wd}曜 ${S.h}時台からの2時間、お客さんがつきやすい場所`), el('div', 'big', top.key), el('div', 'why', `目安は1日あたり${fmt2(top.score)}回。この曜日・時間の実績は${top.raw}回で、平均${fmt1(top.avg)}km。`));
       const alts = el('div', 'alts'); list.slice(1, 3).forEach((p) => alts.append(el('span', null, `次点 ${p.key}`)));
       const long = list.slice(0, 8).filter((p) => p.avg >= 3.5).sort((a, b) => b.avg - a.avg)[0];
       if (long && long.key !== top.key) alts.append(el('span', null, `長距離なら ${long.key}（平均${fmt1(long.avg)}km）`));
@@ -950,7 +952,7 @@ details.panel:not([open]) { padding-block: 8px; }
     const cnt = new Map(); A.pairs.forEach((x) => cnt.set(x.dp, (cnt.get(x.dp) || 0) + 1));
     const areaTot = new Map(); cnt.forEach((n, k) => { const a = infoOf(k).type === '駅' ? '駅' : infoOf(k).area; areaTot.set(a, (areaTot.get(a) || 0) + n); });
     const areas = [...areaTot.entries()].sort((a, b) => b[1] - a[1]).map(([a]) => a);
-    if (!areas.length) { $('after-hero').replaceChildren(el('div', 'k', '次の一手'), el('div', 'big', '降車地と降車時刻の記録が必要です'), el('div', 'why', 'CSVに降車・降車地の列があると、降ろしたあとの次の客の場所が出せます。')); ['drop-area', 'drop-place', 'drop-band', 'after-list'].forEach((id) => $(id).replaceChildren()); $('after-map').replaceChildren(); $('minna-after').hidden = true; return; }
+    if (!areas.length) { $('after-hero').replaceChildren(el('div', 'k', '次の一手'), el('div', 'big', '降車地と降車時刻の記録が必要です'), el('div', 'why', 'CSVに降車・降車地の列があると、降ろしたあとの次のお客さんの場所が出せます。')); ['drop-area', 'drop-place', 'drop-band', 'after-list'].forEach((id) => $(id).replaceChildren()); $('after-map').replaceChildren(); $('minna-after').hidden = true; return; }
     if (!S.dropArea || !areas.includes(S.dropArea)) S.dropArea = areas[0];
     const places = [...cnt.entries()].filter(([k]) => (infoOf(k).type === '駅' ? '駅' : infoOf(k).area) === S.dropArea).sort((a, b) => b[1] - a[1]).map(([k]) => k);
     if (!S.dropPlace || !places.includes(S.dropPlace)) S.dropPlace = places[0];
@@ -964,7 +966,7 @@ details.panel:not([open]) { padding-block: 8px; }
     if (!r.list.length) hero.append(el('div', 'k', '次の一手'), el('div', 'big', '記録がありません'), el('div', 'why', '場所や時間帯を変えてみてください。'));
     else {
       const top = r.list[0];
-      hero.append(el('div', 'k', `${S.dropPlace}で${bandTxt}降ろしたあと`), el('div', 'big', `${top.key}へ`), el('div', 'why', top.gap != null ? `そこで次の客を乗せた記録が多く、空車は中央値${top.gap < 1 ? '1分未満' : fmt0(top.gap) + '分'}。` : 'そこで次の客を乗せた記録が多い場所です。'));
+      hero.append(el('div', 'k', `${S.dropPlace}で${bandTxt}降ろしたあと`), el('div', 'big', `${top.key}へ`), el('div', 'why', top.gap != null ? `そこで次のお客さんを乗せた記録が多く、空車は中央値${top.gap < 1 ? '1分未満' : fmt0(top.gap) + '分'}。` : 'そこで次のお客さんを乗せた記録が多い場所です。'));
       const alts = el('div', 'alts');
       const quick = r.list.filter((p) => p.gap != null && p.n >= 2).sort((a, b) => a.gap - b.gap)[0];
       if (quick && quick.key !== top.key) alts.append(el('span', null, `早くつくのは ${quick.key}（${quick.gap < 1 ? '1分未満' : fmt0(quick.gap) + '分'}）`));
@@ -1089,9 +1091,9 @@ details.panel:not([open]) { padding-block: 8px; }
   };
   // 縮尺で数える単位を変える：引くと区・市、寄ると町、もっと寄ると丁目（駅はどの段でも駅ごと）
   const ML_LEVELS = [
-    { id: 'area', min: 0, max: 11.5, label: '区・市ごと', r: [13, 30] },
-    { id: 'town', min: 11.5, max: 14, label: '町ごと', r: [9, 22] },
-    { id: 'chome', min: 14, max: 24, label: '丁目・駅ごと', r: [8, 18] }
+    { id: 'area', min: 0, max: 11.5, label: '区・市ごと', r: [12, 24] },
+    { id: 'town', min: 11.5, max: 14, label: '町ごと', r: [9, 18] },
+    { id: 'chome', min: 14, max: 24, label: '丁目・駅ごと', r: [8, 15] }
   ];
   const ML_RAMP = ['#2c7f8f', '#4fb39a', '#a8d06a', '#f2c14e', '#f28c38'];
   const mlLevels = (rows) => {
@@ -1108,6 +1110,10 @@ details.panel:not([open]) { padding-block: 8px; }
       chome: agg((p) => (p.ch && p.pt ? { k: p.key + p.ch, name: `${town(p)}${p.ch}丁目`, ll: p.pt } : { k: p.key, name: town(p), ll: p.ll }))
     };
   };
+  const lsSet = (k, v) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) {} };
+  const geoOn = () => { try { return localStorage.getItem('navi-geo') === '1'; } catch (e) { return false; } };
+  // 回数の丸の元（白い丸。色は地図の側でつける）
+  const dotImage = () => { const n = 64, c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.beginPath(); x.arc(n / 2, n / 2, n / 2 - 2, 0, Math.PI * 2); x.fill(); return x.getImageData(0, 0, n, n); };
   const drawMap = (box, info, opt) => {
     if (box._ml) { try { box._ml.remove(); } catch (e) {} box._ml = null; }
     let map = null, queued = null;
@@ -1125,6 +1131,11 @@ details.panel:not([open]) { padding-block: 8px; }
       box._ml = map;
       if (window.ResizeObserver) { const ro = new ResizeObserver(() => { if (box._ml === map) map.resize(); else ro.disconnect(); }); ro.observe(box); } // 隠れた画面で作ったときも、見えたら大きさを合わせる
       map.addControl(new ML.ScaleControl({ unit: 'metric' }), 'bottom-left');
+      // 現在地：端末の中で地図に出すだけ。どこにも送らない
+      const geo = new ML.GeolocateControl({ positionOptions: { enableHighAccuracy: true, maximumAge: 10000 }, trackUserLocation: true, showAccuracyCircle: false, fitBoundsOptions: { maxZoom: 14.5 } });
+      map.addControl(geo, 'bottom-right');
+      geo.on('geolocate', () => lsSet('navi-geo', '1'));
+      geo.on('error', (e) => { if (e && e.code === 1) lsSet('navi-geo', ''); });
       // はじめに見せる範囲：おすすめのピンと降ろした場所。なければ回数の多い町
       const pts = [...pins.map((p) => ll(p.key)), ...(org ? [org] : [])];
       if (!pts.length) { const t = mlLevels(rows).town.features.sort((a, b) => b.properties.n - a.properties.n).slice(0, 12); t.forEach((f) => pts.push(f.geometry.coordinates)); }
@@ -1138,6 +1149,7 @@ details.panel:not([open]) { padding-block: 8px; }
       map.on('zoom', showLv); showLv();
       map.on('load', () => {
         if (rows.length) {
+          if (!map.hasImage('navi-dot')) map.addImage('navi-dot', dotImage(), { pixelRatio: 2, sdf: true });
           const D = mlLevels(rows);
           ML_LEVELS.forEach((L) => {
             const fc = D[L.id]; if (!fc.features.length) return;
@@ -1145,8 +1157,12 @@ details.panel:not([open]) { padding-block: 8px; }
             const q = ['/', ['ln', ['+', 1, ['get', 'n']]], Math.log(1 + mx)]; // 回数の差が大きいので、対数でならす
             const color = ['interpolate', ['linear'], q, 0, ML_RAMP[0], 0.25, ML_RAMP[1], 0.5, ML_RAMP[2], 0.75, ML_RAMP[3], 1, ML_RAMP[4]];
             map.addSource(L.id, { type: 'geojson', data: fc });
-            map.addLayer({ id: L.id + '-c', type: 'circle', source: L.id, minzoom: L.min, maxzoom: L.max, paint: { 'circle-radius': ['interpolate', ['linear'], q, 0, L.r[0], 1, L.r[1]], 'circle-color': color, 'circle-opacity': 0.5, 'circle-stroke-color': color, 'circle-stroke-width': 1, 'circle-stroke-opacity': 0.85 } });
-            map.addLayer({ id: L.id + '-t', type: 'symbol', source: L.id, minzoom: L.min, maxzoom: L.max, layout: { 'text-field': ['format', ['to-string', ['get', 'n']], { 'font-scale': 1 }, '\n', {}, ['get', 'name'], { 'font-scale': 0.78 }], 'text-font': ['Noto Sans Regular'], 'text-size': ['interpolate', ['linear'], q, 0, 10, 1, 14], 'text-line-height': 1.1, 'text-offset': [0, 0.55], 'text-allow-overlap': false, 'symbol-sort-key': ['-', 0, ['get', 'n']] }, paint: { 'text-color': '#1d2328', 'text-opacity': 0.72, 'text-halo-color': 'rgba(255,255,255,.6)', 'text-halo-width': 1 } });
+            // 丸と数字をひとつの記号にして、重なるときは回数の多いほうだけ出す（寄ると隠れていたものが出てくる）
+            map.addLayer({ id: L.id + '-c', type: 'symbol', source: L.id, minzoom: L.min, maxzoom: L.max, layout: {
+              'icon-image': 'navi-dot', 'icon-size': ['interpolate', ['linear'], q, 0, L.r[0] / 16, 1, L.r[1] / 16], 'icon-allow-overlap': false, 'icon-padding': 1,
+              'text-field': ['format', ['to-string', ['get', 'n']], { 'font-scale': 1 }, '\n', {}, ['get', 'name'], { 'font-scale': 0.78 }], 'text-font': ['Noto Sans Regular'], 'text-size': ['interpolate', ['linear'], q, 0, 10, 1, 13], 'text-line-height': 1.1, 'text-offset': [0, 0.55], 'text-allow-overlap': false, 'text-padding': 1,
+              'symbol-sort-key': ['-', 0, ['get', 'n']]
+            }, paint: { 'icon-color': color, 'icon-opacity': 0.82, 'icon-halo-color': '#ffffff', 'icon-halo-width': 1.5, 'text-color': '#1d2328', 'text-halo-color': 'rgba(255,255,255,.75)', 'text-halo-width': 1.2 } });
             map.on('click', L.id + '-c', (e) => { const f = e.features[0]; if (info) info.replaceChildren(el('b', null, f.properties.name), document.createTextNode(` ${fmt0(f.properties.n)}回`)); else new ML.Popup({ closeButton: false }).setLngLat(f.geometry.coordinates).setHTML(`<b style="color:#1d2328">${f.properties.name}</b><div style="color:#3a3f46">${fmt0(f.properties.n)}回</div>`).addTo(map); });
           });
         }
@@ -1155,14 +1171,31 @@ details.panel:not([open]) { padding-block: 8px; }
           map.addLayer({ id: 'flow', type: 'line', source: 'flow', paint: { 'line-color': '#c98a12', 'line-width': 2.5, 'line-opacity': 0.8, 'line-dasharray': [1, 2.5] }, layout: { 'line-cap': 'round' } });
         }
         if (queued) { go(queued); queued = null; }
+        else if (opt.fill && geoOn()) geo.trigger(); // 全画面の地図は、前に現在地を出した人なら開いたときから現在地についていく
       });
       if (org) { const o = el('div', 'mlorigin'); o.append(el('i'), el('span', null, '降ろした場所')); new ML.Marker({ element: o }).setLngLat(org).addTo(map); }
+      const pinEls = [];
       pins.slice().reverse().forEach((p) => {
         const m = el('div', 'mlpin' + (p.rank === 1 ? ' r1' : '') + (opt.fill ? ' big' : '')); m.append(el('b', null, p.rank));
         if (p.rank <= (opt.labelTop || 3)) m.append(el('span', null, short(p.key)));
         m.onclick = (e) => { e.stopPropagation(); if (opt.onPin) opt.onPin(p); if (info) info.replaceChildren(el('b', null, `${p.rank}. ${p.key}`), document.createTextNode(` ${p.desc || ''}`)); };
         new ML.Marker({ element: m, anchor: 'left', offset: [-15, 0] }).setLngLat(ll(p.key)).addTo(map);
+        pinEls.push({ p, m, c: ll(p.key) });
       });
+      // ピンどうしが重なるときは順位の高いほうだけ出す。名前が隣のピンにかかるときは名前を隠す（寄ると出てくる）
+      const declutter = () => {
+        const shown = [], R = opt.fill ? 30 : 26;
+        pinEls.slice().sort((x, y) => x.p.rank - y.p.rank).forEach((x) => {
+          const q = map.project(x.c);
+          const hit = shown.some((s) => Math.hypot(s.x - q.x, s.y - q.y) < R);
+          x.m.classList.toggle('hid', hit);
+          if (hit) return;
+          const near = shown.some((s) => Math.abs(s.y - q.y) < 22 && s.x - q.x > 0 && s.x - q.x < 120) || shown.some((s) => s.lab && Math.abs(s.y - q.y) < 22 && q.x - s.x > 0 && q.x - s.x < 120);
+          x.m.classList.toggle('nolab', near);
+          shown.push({ x: q.x, y: q.y, lab: !near && !!x.m.querySelector('span') });
+        });
+      };
+      map.on('zoom', declutter); map.on('moveend', declutter); map.once('idle', declutter); declutter();
       if (opt.onFull) { const fb = el('button', 'mapfull', '⤢ 全画面'); fb.type = 'button'; fb.onclick = opt.onFull; box.append(fb); }
     }).catch(() => {
       box.classList.remove('ml');
@@ -1176,12 +1209,12 @@ details.panel:not([open]) { padding-block: 8px; }
     document.querySelectorAll('#map-scope .chip').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.scope === S.mapScope)));
     const sheet = $('map-sheet'); let pins = [], opt = {};
     if (S.mapScope === 'slot') {
-      $('map-title').textContent = `${S.wd}曜 ${S.h}時台から2時間・客がつきやすい場所`;
+      $('map-title').textContent = `${S.wd}曜 ${S.h}時台から2時間・お客さんがつきやすい場所`;
       pins = nowModel(A, S.wd, S.h).slice(0, 8).map((p, i) => ({ key: p.key, rank: i + 1, main: `${fmt2(p.score)}回/日`, desc: `実績${p.raw}回・平均${fmt1(p.avg)}km` }));
       opt = { rows: A.R.filter((x) => x.wd === S.wd && (x.h === S.h || x.h === S.h + 1)) };
     } else if (S.mapScope === 'after') {
       if (!S.dropPlace) renderAfter();
-      $('map-title').textContent = `${S.dropPlace || '—'}で降ろしたあと・次の客の場所`;
+      $('map-title').textContent = `${S.dropPlace || '—'}で降ろしたあと・次のお客さんの場所`;
       const r = S.dropPlace ? afterModel(A.pairs, S.dropPlace, S.dropBand, infoOf(S.dropPlace).area) : { list: [] };
       pins = r.list.slice(0, 6).map((p, i) => ({ key: p.key, rank: i + 1, main: `${p.n}回`, desc: `空車${p.gap == null ? '—' : p.gap < 1 ? '1分未満' : fmt0(p.gap) + '分'}` }));
       opt = { origin: S.dropPlace };
@@ -1535,7 +1568,7 @@ details.panel:not([open]) { padding-block: 8px; }
     $('share-stop').hidden = !share.on;
     // くわしい画面
     $('share-state').textContent = share.on ? `いまは「提供する」になっています（${String(share.at || '').slice(0, 10).replace(/-/g, '/')} に同意）。${st}` : 'いまは「提供しない」になっています。下の内容を読んで、送るかどうかを選んでください。';
-    $('share-purpose').textContent = CFG.purpose || '同意した運転手さんの記録を集めて、曜日・時間・場所ごとに客がつきやすい傾向を調べるため。';
+    $('share-purpose').textContent = CFG.purpose || '同意した運転手さんの記録を集めて、曜日・時間・場所ごとにお客さんがつきやすい傾向を調べるため。';
     $('share-who').textContent = CFG.operator || 'このアプリの運営者';
     $('share-contact').textContent = CFG.contact ? `連絡先：${CFG.contact}` : '';
     $('share-sid').textContent = share.sid ? `この端末の送信ID：${share.sid}` : '送信IDは、同意したときにこの端末で作ります。';
@@ -1622,7 +1655,7 @@ details.panel:not([open]) { padding-block: 8px; }
     <p class="sub">日報が増えたら、同じやり方で足します。前に入れた記録と重なった行は、自動で1つにまとめます。</p>
     <p class="sub"><b>③ 画面の見方</b></p>
     <ul class="steps">
-      <li><b>いま：</b>今の曜日・時間に、客がつきやすい場所の順位。</li>
+      <li><b>いま：</b>今の曜日・時間に、お客さんがつきやすい場所の順位。</li>
       <li><b>降ろしたあと：</b>降ろした町・駅を選ぶと、次にどこで拾えたかと、空車の時間。</li>
       <li><b>地図：</b>おすすめの場所を地図で。カードを押すと、その場所に移ります。</li>
       <li><b>記録：</b>入れた記録の件数、記録の追加・入れ替え・消去、記録の提供。</li>
