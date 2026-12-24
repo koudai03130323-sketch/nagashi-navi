@@ -149,16 +149,9 @@ button:focus-visible, a:focus-visible, .card:focus-visible, .mcard:focus-visible
 /* 新しい地図（線で描く地図。明るい・すっきり） */
 .mapbox .maplibregl-map { position: absolute; inset: 0; font-family: var(--font); }
 .mapbox.ml { background: #f3f3f1; touch-action: auto; }
-.mlpin { display: flex; align-items: center; gap: 4px; cursor: pointer; }
-.mlpin b { width: 26px; height: 26px; border-radius: 50%; background: #1d2328; color: #fff; display: grid; place-items: center; font: 700 13px var(--num); border: 2.5px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.3); }
-.mlpin.r1 b { background: #f3b43c; color: #1a1405; }
-.mlpin.big b { width: 32px; height: 32px; font-size: 15px; }
-.mlpin span { font: 700 12px var(--font); color: #1d2328; text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 3px #fff; white-space: nowrap; }
 .mlorigin { display: flex; flex-direction: column; align-items: center; gap: 2px; pointer-events: none; }
 .mlorigin i { width: 16px; height: 16px; border-radius: 50%; background: #1f8a6a; border: 3px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.3); }
 .mlorigin span { font: 700 11px var(--font); color: #1d2328; text-shadow: 0 0 3px #fff, 0 0 3px #fff; }
-.mlpin.hid { visibility: hidden; pointer-events: none; }
-.mlpin.nolab span { display: none; }
 .mllv { position: absolute; left: 8px; top: 8px; font-size: 10.5px; line-height: 1.4; background: rgba(255,255,255,.88); color: #3a3f46; padding: 4px 9px; border-radius: 10px; pointer-events: none; }
 .mllv b { color: #1d2328; }
 .mllv i { display: inline-block; width: 56px; height: 6px; border-radius: 3px; vertical-align: middle; margin: 0 4px; background: linear-gradient(90deg, #2c7f8f, #4fb39a, #a8d06a, #f2c14e, #f28c38); }
@@ -443,7 +436,7 @@ details.panel:not([open]) { padding-block: 8px; }
       <div class="row2"><p class="sub" id="now-basis">—</p><button class="ghost" id="now-reset" type="button">いまに戻す</button></div>
     </div>
     <section class="hero" id="hero" aria-live="polite"></section>
-    <div class="panel"><div class="mapbox" id="now-map"></div><div class="info" id="now-map-info">番号をタップすると詳しく出ます。</div></div>
+    <div class="panel"><div class="mapbox" id="now-map"></div><div class="info" id="now-map-info">丸をタップすると回数が出ます。</div></div>
     <section class="sec">
       <h2>この時間にお客さんがついた場所</h2>
       <p class="sub">似た曜日・前後の時間・最近の記録を重く数えた、1日あたりの目安です。タップすると時間ごとの実績と地図のボタンが出ます。</p>
@@ -1169,33 +1162,14 @@ details.panel:not([open]) { padding-block: 8px; }
         if (org && pins.length) {
           map.addSource('flow', { type: 'geojson', data: { type: 'FeatureCollection', features: pins.map((p) => ({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [org, ll(p.key)] } })) } });
           map.addLayer({ id: 'flow', type: 'line', source: 'flow', paint: { 'line-color': '#c98a12', 'line-width': 2.5, 'line-opacity': 0.8, 'line-dasharray': [1, 2.5] }, layout: { 'line-cap': 'round' } });
+          map.addSource('flow-end', { type: 'geojson', data: { type: 'FeatureCollection', features: pins.map((p) => ({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: ll(p.key) } })) } });
+          map.addLayer({ id: 'flow-end', type: 'circle', source: 'flow-end', paint: { 'circle-radius': 5, 'circle-color': '#c98a12', 'circle-stroke-color': '#fff', 'circle-stroke-width': 2 } });
         }
         if (queued) { go(queued); queued = null; }
         else if (opt.fill && geoOn()) geo.trigger(); // 全画面の地図は、前に現在地を出した人なら開いたときから現在地についていく
       });
       if (org) { const o = el('div', 'mlorigin'); o.append(el('i'), el('span', null, '降ろした場所')); new ML.Marker({ element: o }).setLngLat(org).addTo(map); }
-      const pinEls = [];
-      pins.slice().reverse().forEach((p) => {
-        const m = el('div', 'mlpin' + (p.rank === 1 ? ' r1' : '') + (opt.fill ? ' big' : '')); m.append(el('b', null, p.rank));
-        if (p.rank <= (opt.labelTop || 3)) m.append(el('span', null, short(p.key)));
-        m.onclick = (e) => { e.stopPropagation(); if (opt.onPin) opt.onPin(p); if (info) info.replaceChildren(el('b', null, `${p.rank}. ${p.key}`), document.createTextNode(` ${p.desc || ''}`)); };
-        new ML.Marker({ element: m, anchor: 'left', offset: [-15, 0] }).setLngLat(ll(p.key)).addTo(map);
-        pinEls.push({ p, m, c: ll(p.key) });
-      });
-      // ピンどうしが重なるときは順位の高いほうだけ出す。名前が隣のピンにかかるときは名前を隠す（寄ると出てくる）
-      const declutter = () => {
-        const shown = [], R = opt.fill ? 30 : 26;
-        pinEls.slice().sort((x, y) => x.p.rank - y.p.rank).forEach((x) => {
-          const q = map.project(x.c);
-          const hit = shown.some((s) => Math.hypot(s.x - q.x, s.y - q.y) < R);
-          x.m.classList.toggle('hid', hit);
-          if (hit) return;
-          const near = shown.some((s) => Math.abs(s.y - q.y) < 22 && s.x - q.x > 0 && s.x - q.x < 120) || shown.some((s) => s.lab && Math.abs(s.y - q.y) < 22 && q.x - s.x > 0 && q.x - s.x < 120);
-          x.m.classList.toggle('nolab', near);
-          shown.push({ x: q.x, y: q.y, lab: !near && !!x.m.querySelector('span') });
-        });
-      };
-      map.on('zoom', declutter); map.on('moveend', declutter); map.once('idle', declutter); declutter();
+      // 順位の番号は地図に出さない（地図の下の一覧で見る）。地図は回数の丸と現在地だけ
       if (opt.onFull) { const fb = el('button', 'mapfull', '⤢ 全画面'); fb.type = 'button'; fb.onclick = opt.onFull; box.append(fb); }
     }).catch(() => {
       box.classList.remove('ml');
