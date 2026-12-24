@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """横浜・川崎の大きな会場の催し（コンサート・試合など）を集めて public/events.json を作る。
 
-GitHub Actions（.github/workflows/pages.yml）が毎朝これを動かしてから公開する。手元でも動く:
+GitHub Actions（.github/workflows/pages.yml）が毎月1日と push のたびにこれを動かしてから公開する。手元でも動く:
   python3 tools/fetch_events.py            # public/events.json に書く
   python3 tools/fetch_events.py --days 45  # 何日先まで（既定 60）
 

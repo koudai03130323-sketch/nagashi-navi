@@ -1,6 +1,6 @@
 # public/ の中身をそのまま GitHub Pages に出す。
 # 初回だけ：リポジトリの Settings → Pages → Source を「GitHub Actions」にする。
-# 毎朝4時（日本時間）にも動き、横浜・川崎の催しの予定（public/events.json）を取り直してから出す。
+# 毎月1日の昼12時（日本時間）にも動き、横浜・川崎の催しの予定（public/events.json）を取り直してから出す。
 # 取れなかったときは、リポジトリに入っている events.json のまま出す。
 name: Deploy to GitHub Pages
 
@@ -9,7 +9,7 @@ on:
     branches: [main]
   workflow_dispatch:
   schedule:
-    - cron: '0 19 * * *'  # 毎日 4:00（日本時間）
+    - cron: '0 3 1 * *'  # 毎月1日 12:00（日本時間）
 
 permissions:
   contents: read
@@ -30,7 +30,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: 横浜・川崎の催しの予定を取る
         continue-on-error: true
-        run: python3 tools/fetch_events.py
+        run: python3 tools/fetch_events.py --days 75
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

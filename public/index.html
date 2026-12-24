@@ -962,7 +962,7 @@ details.panel:not([open]) { padding-block: 8px; }
     navigator.geolocation.getCurrentPosition((p) => setMe(p.coords.latitude, p.coords.longitude), () => {}, { enableHighAccuracy: false, maximumAge: 120000, timeout: 15000 });
   };
 
-  // ===== 横浜・川崎の催し（public/events.json。GitHub Actions が毎朝 tools/fetch_events.py で作る） =====
+  // ===== 横浜・川崎の催し（public/events.json。GitHub Actions が毎月1日と push のたびに tools/fetch_events.py で作る） =====
   let EV = null;
   const evLL = (o) => o.ll || (EV && EV.venues[o.v] && EV.venues[o.v].ll) || null;
   const evOn = (d) => (EV ? EV.items.filter((o) => o.d === d) : []);
