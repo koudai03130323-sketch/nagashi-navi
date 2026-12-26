@@ -542,7 +542,7 @@ details.panel:not([open]) { padding-block: 8px; }
   <main class="screen" id="s-ev" aria-label="横浜・川崎の催し" hidden>
     <div class="sec">
       <h2>横浜・川崎の催し</h2>
-      <p class="sub">大きな会場のコンサート・試合と、川崎市の祭りなど。終わる時刻は始まりからの目安です（公式の終演時刻ではありません）。</p>
+      <p class="sub">大きな会場のライブ・試合、祭り・初詣など（点の色：黄＝ライブなど、緑＝スポーツ、赤＝祭り）。終わる時刻は目安です（公式の終演時刻ではありません）。</p>
     </div>
     <section class="panel">
       <div class="calhd"><button class="stepbtn" id="cal-prev" type="button" aria-label="前の月">‹</button><b id="cal-title">—</b><button class="stepbtn" id="cal-next" type="button" aria-label="次の月">›</button></div>
@@ -1007,7 +1007,7 @@ details.panel:not([open]) { padding-block: 8px; }
   const tmin = (t) => { if (!t) return null; const [h, m] = t.split(':').map(Number); return h * 60 + m; };
   const evKind = (o) => (o.k === 'スポーツ' ? 'sp' : o.k === '祭り' ? 'fe' : '');
   // いまの2時間のうちに終わる催し（今日の分だけ）
-  const evEnding = (d, h) => evOn(d).filter((o) => { const e = tmin(o.e); return e != null && e >= h * 60 && e < (h + 2) * 60 + 30; });
+  const evEnding = (d, h) => evOn(d).filter((o) => { const e = tmin(o.e); return e != null && e >= h * 60 && e < (h + 2) * 60 + 30; }).sort((a, b) => tmin(a.e) - tmin(b.e));
   const evCard = (o) => {
     const c = el('div', 'card'); c.style.cursor = 'default';
     const tm = el('div', 'evtime', o.s ? `${o.s}〜${o.e ? o.e + 'ごろ' : ''}` : '時刻は公式ページで');
@@ -1129,7 +1129,7 @@ details.panel:not([open]) { padding-block: 8px; }
       const near = nearest(list.slice(0, 6));
       if (near && !list.slice(0, 3).some((p) => p.key === near.key) && distTo(top.key) > near.d + 1) alts.append(el('span', null, `近くなら ${near.key}（${kmTxt(near.d)}）`));
       hero.append(alts);
-      if (isNow) { const ends = evEnding(jstDate(jstNow()), S.h); if (ends.length) { const ev = el('div', 'alts'); ends.slice(0, 3).forEach((o) => ev.append(el('span', null, `催し ${o.v} ${o.e}ごろ終わり`))); hero.append(ev); } }
+      if (isNow) { const ends = evEnding(jstDate(jstNow()), S.h); if (ends.length) { const ev = el('div', 'alts'); ends.slice(0, 5).forEach((o) => ev.append(el('span', null, `催し ${o.v} ${o.e}ごろ終わり`))); hero.append(ev); } }
       if (rainOn) hero.append(el('div', 'why', `雨の時間の記録を3倍に数えた順位です（雨の中で乗せた記録 ${fmt0(RAIN.count)}回）。`));
       if (rawRows.length < 15) hero.append(el('div', 'why', 'この曜日・時間の記録が少ないため、前後の時間や似た曜日の記録も加えて順位を出しています。'));
     }
