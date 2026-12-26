@@ -5,10 +5,11 @@ GitHub Actions（.github/workflows/pages.yml）が毎月1日と push のたび�
   python3 tools/fetch_events.py            # public/events.json に書く
   python3 tools/fetch_events.py --days 45  # 何日先まで（既定 60）
 
-取るもの（どれも公開されている予定表。1日1回だけ読む）:
+取るもの（どれも公開されている予定表。公開のときと月1回だけ読む）:
   - Kアリーナ横浜・横浜アリーナ・ぴあアリーナMM・横浜BUNTAI・日産スタジアム：各会場の公式の予定ページ
   - 川崎市のイベント：川崎市のイベント情報オープンデータ（CC BY 2.1 JP）。祭り・観光と、大きな会場のものだけ
-  - data/events_manual.csv：手で足す催し（等々力・三ツ沢・ハマスタの試合、初詣・祭り、パシフィコの催しなど、上で取れないもの）。
+  - J1・J2・ルヴァンカップ：J.LEAGUE Data Site の日程表（等々力・三ツ沢・日産スタジアムの試合だけ）
+  - data/events_manual.csv：手で足す催し（バスケ・バレー・ラグビー・野球、初詣・祭り、パシフィコの催しなど、上で取れないもの）。
     同じ日・同じ会場の同じ催しが両方にあるときは、手で足したほうを使う
 
 ある会場のページの形が変わって読めなくなっても、ほかの会場は出す（読めなかった会場は ok:false。前回の events.json の分を残す）。
@@ -103,8 +104,8 @@ def k_arena(today):
             out.append(ev(f'{m[1]}-{m[2]}-{m[3]}', 'Kアリーナ横浜', title, st and (st[1] or st[2]), 'ライブ', e.get('link', '')))
         if len(j) < 100:  # 最後のページ（次のページを読むとエラーになる）
             break
-    # 始まりの時刻は一覧のデータに無いので、近い日（60日先まで）の公演ページを1つずつ読む
-    lim = (today + dt.timedelta(days=60)).isoformat()
+    # 始まりの時刻は一覧のデータに無いので、近い日（75日先まで）の公演ページを1つずつ読む
+    lim = (today + dt.timedelta(days=75)).isoformat()
     for o in out:
         if not o['s'] and o['u'] and today.isoformat() <= o['d'] <= lim:
             try:
@@ -270,6 +271,29 @@ def kawasaki(today, until):
     return out
 
 
+def jleague(today, until):
+    """J.LEAGUE Data Site の日程表。横浜・川崎のスタジアムである J1・J2・ルヴァンカップの試合（シーズンは7月〜翌6月）"""
+    home = {'川崎F': '川崎フロンターレ', '横浜FM': '横浜F・マリノス', '横浜FC': '横浜FC'}
+    venue = {'等々力': '等々力陸上競技場', 'ニッパツ': 'ニッパツ三ツ沢球技場', '日産ス': '日産スタジアム'}
+    out, seen = [], 0
+    for y in sorted({d.year if d.month >= 7 else d.year - 1 for d in (today, until)}):
+        url = f'https://data.j-league.or.jp/SFMS01/search?competition_years={y}&competition_frame_ids=1&competition_frame_ids=2&competition_frame_ids=11'
+        for row in re.findall(r'(?is)<tr[^>]*>(.*?)</tr>', get(url)):
+            c = [unicodedata.normalize('NFKC', ' '.join(text_lines(x))) for x in re.findall(r'(?is)<td[^>]*>(.*?)</td>', row)]
+            m = re.match(r'(\d{2})/(\d{2})/(\d{2})', c[3]) if len(c) > 8 else None
+            if not m:
+                continue
+            seen += 1
+            v = next((n for k, n in venue.items() if k in c[8]), None)
+            if v:
+                out.append(ev(f'20{m[1]}-{m[2]}-{m[3]}', v, f'{c[1]} {home.get(c[5], c[5])} vs {home.get(c[7], c[7])}', hm(c[4]), 'スポーツ', url))
+    if not seen:
+        raise ValueError('日程表が読み取れませんでした')
+    for o in out:
+        o['src'] = 'Jリーグ'
+    return out
+
+
 def manual():
     p = ROOT / 'data' / 'events_manual.csv'
     if not p.exists():
@@ -309,7 +333,9 @@ def previous(out, name):
         return []
     if name == '川崎市のイベント情報':
         return [o for o in old if o.get('src') == '川崎市']
-    return [o for o in old if o['v'] == name and not o.get('hand')]
+    if name == 'Jリーグの日程':
+        return [o for o in old if o.get('src') == 'Jリーグ']
+    return [o for o in old if o['v'] == name and not o.get('hand') and not o.get('src')]
 
 
 def add_end(o):
@@ -347,6 +373,16 @@ def main():
         got = [x for x in previous(a.out, '川崎市のイベント情報') if today.isoformat() <= x['d'] <= until.isoformat()]
         items += got
         src.append({'name': '川崎市のイベント情報', 'ok': False, 'n': len(got), 'url': 'https://www.city.kawasaki.jp/170/page/0000111012.html', 'err': str(e)[:120]})
+    try:
+        got = [x for x in jleague(today, until) if today.isoformat() <= x['d'] <= until.isoformat()]
+        items += got
+        src.append({'name': 'Jリーグの日程', 'ok': True, 'n': len(got), 'url': 'https://data.j-league.or.jp/SFMS01/'})
+    except Exception as e:
+        got = [x for x in previous(a.out, 'Jリーグの日程') if today.isoformat() <= x['d'] <= until.isoformat()]
+        items += got
+        src.append({'name': 'Jリーグの日程', 'ok': False, 'n': len(got), 'url': 'https://data.j-league.or.jp/SFMS01/', 'err': str(e)[:120]})
+    # 会場の予定表に時刻がない試合は、時刻のあるJリーグの日程のほうを使う
+    items = [x for x in items if x.get('s') or not any(m.get('s') and same_event(x, m) for m in items)]
     got = [x for x in manual() if today.isoformat() <= x['d'] <= until.isoformat()]
     items = [x for x in items if not any(same_event(x, m) for m in got)]
     for m in got:
