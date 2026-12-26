@@ -51,6 +51,8 @@ VENUES = {
     '新港ふ頭（赤レンガ倉庫のあたり）': {'ll': [35.4526, 139.6429], 'dur': 120},
     '大さん橋': {'ll': [35.4517, 139.6478], 'dur': 120},
     '横浜中華街': {'ll': [35.4427, 139.6459], 'dur': 120},
+    'KT Zepp Yokohama': {'ll': [35.4588, 139.6281], 'dur': 135},  # みなとみらい4丁目の代表点
+    'KOSÉ新横浜スケートセンター': {'ll': [35.5079, 139.6123], 'dur': 150},
     '川崎大師': {'ll': [35.5347, 139.7294], 'dur': 120},
     '川崎競馬場': {'ll': [35.5324, 139.7107], 'dur': 360},
 }
@@ -72,6 +74,17 @@ def text_lines(s):
 def hm(s):
     m = re.search(r'(\d{1,2})[:：](\d{2})', s or '')
     return f'{int(m[1])}:{m[2]}' if m else None
+
+
+def start_hm(lines):
+    """公演時間の欄から始まりの時刻。「17:00開場 ／ 18:00開演」のような行で、開場のほうを拾わない"""
+    t = unicodedata.normalize('NFKC', '\n'.join(lines))
+    t = re.sub(r'(\d{1,2})時(\d{2})分?', r'\1:\2', t)
+    word = r'(?:開演|試合開始|本選開始|開始時間|開始|TIP ?OFF|START)'
+    m = re.search(r'(\d{1,2}:\d{2})[ 〜~]*' + word, t, re.I) or re.search(word + r'[ :]*(\d{1,2}:\d{2})', t, re.I)
+    if m:
+        return hm(m[1])
+    return hm(next((x for x in t.split('\n') if hm(x) and not re.search(r'開場|OPEN', x, re.I)), ''))
 
 
 def months(today, n=3):
@@ -173,12 +186,11 @@ def buntai(today):
             st = None
             if k < len(L) and L[k] == '公演時間':
                 tl = []
-                for x in L[k + 1:k + 6]:
+                for x in L[k + 1:k + 9]:
                     if x in ('料金', '出演者', '公式サイト'):
                         break
                     tl.append(x)
-                pick = next((x for x in tl if re.search(r'開始|開演|TIPOFF|START', x)), None) or next((x for x in tl if '開場' not in x), '')
-                st = hm(pick)
+                st = start_hm(tl)
             if title:
                 sport = bool(re.search(r'B\.LEAGUE|vs|ＶＳ|K-1|WRESTLING|プロレス|ボクシング|\bONE (SAMURAI|FRIDAY|FIGHT|CHAMPIONSHIP|\d)|鏡優翔', title, re.I))
                 for dstr in ds:
